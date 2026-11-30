@@ -12,8 +12,14 @@ import stockprototype.AlpacaClient;
 import view.WatchlistView;
 import view.PortfolioView;
 
-import javax.swing.*;
-import java.awt.*;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.FlowLayout;
 
 public class Main {
 

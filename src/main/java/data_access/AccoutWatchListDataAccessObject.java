@@ -1,7 +1,12 @@
 package data_access;
 
 import entity.Watchlist;
-import okhttp3.*;
+import okhttp3.HttpUrl;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import use_case.watchlist.WatchListDataAccessInterface;

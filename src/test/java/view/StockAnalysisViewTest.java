@@ -6,12 +6,16 @@ import interface_adapter.stock_analysis.StockSearchController;
 import interface_adapter.stock_analysis.StockSearchViewModel;
 import org.junit.jupiter.api.Test;
 
-import javax.swing.*;
+import javax.swing.JButton;
+import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StockAnalysisViewTest {
 

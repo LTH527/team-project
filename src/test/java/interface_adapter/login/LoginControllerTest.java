@@ -4,7 +4,8 @@ import org.junit.jupiter.api.Test;
 import use_case.login.LoginInputBoundary;
 import use_case.login.LoginInputData;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LoginControllerTest {
 
