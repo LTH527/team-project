@@ -45,7 +45,7 @@ public class WatchListInteractor implements WatchlistInputBoundary {
             return;
         }
 
-        String stock = stockWatcher.trim().toUpperCase();
+        String stock = stockWatcher.trim().toUpperCase(Locale.ROOT);
         if (!stock.matches("[A-Z0-9.\\-]{1,10}")){
             watchlistPresenter.prepareFailView("Enter a valid stock symbol");
             return;
@@ -79,7 +79,7 @@ public class WatchListInteractor implements WatchlistInputBoundary {
             return;
         }
 
-        String stock = stockWatcher.trim().toUpperCase();
+        String stock = stockWatcher.trim().toUpperCase(Locale.ROOT);
 
         Watchlist watchlist;
         try{
