@@ -94,28 +94,10 @@ public class WatchListInteractorTest {
     }
 
     @Test
-    void addDuplicateStockFails() {
-        interactor.addStock(new WatchlistInputData("sam", "IBM"));
-        interactor.addStock(new WatchlistInputData("sam", "ibm"));
-
-        assertEquals("IBM is already on the watchlist",
-                presenter.errorMessage);
-    }
-
-    @Test
     void addBlankStockFails() {
         interactor.addStock(new WatchlistInputData("sam", "  "));
 
         assertEquals("Cannot leave entry blank", presenter.errorMessage);
-    }
-
-    @Test
-    void removeStockRemovesIt() {
-        interactor.addStock(new WatchlistInputData("sam", "IBM"));
-        interactor.addStock(new WatchlistInputData("sam", "AAPL"));
-        interactor.removeStock(new WatchlistInputData("sam", "IBM"));
-
-        assertEquals(List.of("AAPL"), presenter.outputData.getStockWatchers());
     }
 
     @Test
@@ -145,15 +127,6 @@ public class WatchListInteractorTest {
         WatchListOutputdata.Change change = presenter.outputData.getChanges().get(0);
         assertTrue(change.hasError());
         assertEquals("no data", change.getErrorMessage());
-    }
-
-    @Test
-    void removeStockIgnoresCaseAndSpaces() {
-        interactor.addStock(new WatchlistInputData("sam", "AAPL"));
-        interactor.removeStock(new WatchlistInputData("sam", " aapl "));
-
-        assertTrue(presenter.outputData.getStockWatchers().isEmpty());
-        assertNull(presenter.errorMessage);
     }
 
     @Test
@@ -193,22 +166,69 @@ public class WatchListInteractorTest {
         dataAccess.failing = true;
 
         interactor.showWatchlist(new WatchlistInputData("sam"));
-        assertEquals("Could not connect to the user API",
-                presenter.errorMessage);
+        assertEquals("Could not connect to the user API", presenter.errorMessage);
 
         presenter.errorMessage = null;
         interactor.addStock(new WatchlistInputData("sam", "IBM"));
-        assertEquals("Could not connect to the user API",
-                presenter.errorMessage);
+        assertEquals("Could not connect to the user API", presenter.errorMessage);
 
         presenter.errorMessage = null;
         interactor.removeStock(new WatchlistInputData("sam", "IBM"));
-        assertEquals("Could not connect to the user API",
-                presenter.errorMessage);
+        assertEquals("Could not connect to the user API", presenter.errorMessage);
 
         presenter.errorMessage = null;
         interactor.refreshChange(new WatchlistInputData("sam"));
-        assertEquals("Could not connect to the user API",
-                presenter.errorMessage);
+        assertEquals("Could not connect to the user API", presenter.errorMessage);
     }
+
+    @Test
+    void showingWatchlistLoadsPriceChangesImmediately() {
+        interactor.addStock(new WatchlistInputData("sam", "IBM"));
+        interactor.addStock(new WatchlistInputData("sam", "AAPL"));
+
+        interactor.showWatchlist(new WatchlistInputData("sam"));
+        assertEquals(List.of("IBM", "AAPL"), presenter.outputData.getStockWatchers());
+
+        assertEquals(2, presenter.outputData.getChanges().size());
+
+        assertEquals("IBM", presenter.outputData.getChanges().get(0).getStockWatcher());
+
+        assertEquals("AAPL", presenter.outputData.getChanges().get(1).getStockWatcher());
+    }
+
+    @Test
+    void addStockReturnsItsPriceChangeImmediately() {
+        interactor.addStock(new WatchlistInputData("sam", "IBM"));
+        assertEquals(1, presenter.outputData.getChanges().size());
+
+        assertEquals(110.0, presenter.outputData.getChanges().get(0).getLatestPrice());
+    }
+
+    @Test
+    void removeStockRemovesIt() {
+        interactor.addStock(new WatchlistInputData("sam", "IBM"));
+        interactor.addStock(new WatchlistInputData("sam", "AAPL"));
+
+        interactor.removeStock(new WatchlistInputData("sam", "IBM"));
+        assertEquals(List.of("AAPL"), presenter.outputData.getStockWatchers());
+    }
+
+    @Test
+    void removeStockIgnoresCaseAndSpaces() {
+        interactor.addStock(new WatchlistInputData("sam", "AAPL"));
+
+        interactor.removeStock(new WatchlistInputData("sam", " aapl "));
+        assertTrue(presenter.outputData.getStockWatchers().isEmpty());
+
+        assertNull(presenter.errorMessage);
+    }
+
+    @Test
+    void addDuplicateStockFails() {
+        interactor.addStock(new WatchlistInputData("sam", "IBM"));
+        interactor.addStock(new WatchlistInputData("sam", "ibm"));
+
+        assertEquals("IBM is already on the watchlist", presenter.errorMessage);
+    }
+
 }

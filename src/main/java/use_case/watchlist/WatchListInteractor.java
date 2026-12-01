@@ -5,6 +5,7 @@ import entity.Watchlist;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 
 public class WatchListInteractor implements WatchlistInputBoundary {
@@ -32,7 +33,7 @@ public class WatchListInteractor implements WatchlistInputBoundary {
             return;
         }
 
-        watchlistPresenter.prepareSuccessView((new WatchListOutputdata(watchlist.getStocks(), new ArrayList<>())));
+        watchlistPresenter.prepareSuccessView(buildOutput(watchlist));
     }
 
     @Override
@@ -45,7 +46,7 @@ public class WatchListInteractor implements WatchlistInputBoundary {
             return;
         }
 
-        String stock = stockWatcher.trim().toUpperCase();
+        String stock = stockWatcher.trim().toUpperCase(Locale.ROOT);
         if (!stock.matches("[A-Z0-9.\\-]{1,10}")){
             watchlistPresenter.prepareFailView("Enter a valid stock symbol");
             return;
@@ -66,7 +67,7 @@ public class WatchListInteractor implements WatchlistInputBoundary {
             return;
         }
 
-        watchlistPresenter.prepareSuccessView(new WatchListOutputdata(watchlist.getStocks(), new ArrayList<>()));
+        watchlistPresenter.prepareSuccessView(buildOutput(watchlist));
     }
 
     @Override
@@ -79,7 +80,7 @@ public class WatchListInteractor implements WatchlistInputBoundary {
             return;
         }
 
-        String stock = stockWatcher.trim().toUpperCase();
+        String stock = stockWatcher.trim().toUpperCase(Locale.ROOT);
 
         Watchlist watchlist;
         try{
@@ -98,7 +99,7 @@ public class WatchListInteractor implements WatchlistInputBoundary {
             return;
         }
 
-        watchlistPresenter.prepareSuccessView(new WatchListOutputdata(watchlist.getStocks(), new ArrayList<>()));
+        watchlistPresenter.prepareSuccessView(buildOutput(watchlist));
     }
 
     private WatchListOutputdata.Change findChange(String stockWatcher){
@@ -144,11 +145,17 @@ public class WatchListInteractor implements WatchlistInputBoundary {
             return;
         }
 
+        watchlistPresenter.prepareSuccessView(buildOutput(watchlist));
+    }
+
+    private WatchListOutputdata buildOutput(Watchlist watchlist){
+        List<String> stocks = watchlist.getStocks();
+
         List<WatchListOutputdata.Change> changes = new ArrayList<>();
-        for (String stockWatcher : watchlist.getStocks()){
+
+        for (String stockWatcher : stocks){
             changes.add(findChange(stockWatcher));
         }
-
-        watchlistPresenter.prepareSuccessView(new WatchListOutputdata(watchlist.getStocks(), changes));
+        return new WatchListOutputdata(stocks, changes);
     }
 }

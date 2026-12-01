@@ -1,13 +1,13 @@
 package app;
 
 import data_access.CourseUserDataAccessObject;
+import data_access.AccountWatchListDataAccessObject;
 import entity.CommonUserFactory;
 import entity.UserFactory;
 import view.LoginView;
 import view.SignupView;
 import view.MainMenuView;
 import stockprototype.StockComparisonApp;
-import data_access.AccoutWatchListDataAccessObject;
 import stockprototype.AlpacaClient;
 import view.WatchlistView;
 import view.PortfolioView;
@@ -172,7 +172,7 @@ public class Main {
                             WatchListAppBuilder.createWatchlistView(
                                     username,
                                     AlpacaClient.fromEnvironment(),
-                                    new AccoutWatchListDataAccessObject()
+                                    new AccountWatchListDataAccessObject()
                             );
 
                     watchlistView.setGoBackAction(() -> {
