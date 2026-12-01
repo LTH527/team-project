@@ -7,6 +7,8 @@ import interface_adapter.watchlist.WatchlistPresenter;
 import org.junit.jupiter.api.Test;
 import use_case.watchlist.WatchListDataAccessInterface;
 import use_case.watchlist.WatchListInteractor;
+import interface_adapter.stock_analysis.StockSearchController;
+import interface_adapter.stock_analysis.StockSearchViewModel;
 
 import javax.swing.JButton;
 import javax.swing.JList;
@@ -82,9 +84,26 @@ class WatchlistNavigationTest {
     }
 
     private WatchlistView open(WatchListViewModel model) {
-        WatchListInteractor interactor = new WatchListInteractor(account, (stock, days) -> List.of(),
-                new WatchlistPresenter(model));
-        return new WatchlistView(new WatchListController(interactor), model, "test-user");
+        WatchListInteractor interactor =
+                new WatchListInteractor(
+                        account,
+                        (stock, days) -> List.of(),
+                        new WatchlistPresenter(model));
+
+        StockSearchPanel searchPanel = new StockSearchPanel(
+                new StockSearchController(inputData -> {}),
+                new StockSearchViewModel(),
+                symbol -> {},
+                message -> {},
+                false
+        );
+
+        return new WatchlistView(
+                new WatchListController(interactor),
+                model,
+                "test-user",
+                searchPanel
+        );
     }
 
     private static void click(WatchlistView view, String label) {

@@ -5,9 +5,21 @@ import presentation.portfolio.PortfolioViewModel;
 import use_case.portfolio.HoldingOutputData;
 import use_case.portfolio.TransactionOutputData;
 
-import javax.swing.*;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
-import java.awt.*;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.beans.PropertyChangeListener;
 import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
@@ -37,10 +49,10 @@ public final class PortfolioView extends JPanel {
 
     private boolean operationInProgress;
 
-    private final JTextField buyTickerField = new JTextField(8);
+    private final StockSearchPanel buyTickerField;
     private final JTextField buyQuantityField = new JTextField(5);
 
-    private final JTextField sellTickerField = new JTextField(8);
+    private final StockSearchPanel sellTickerField;
     private final JTextField sellQuantityField = new JTextField(5);
 
     private final DefaultTableModel holdingsModel =
@@ -60,18 +72,28 @@ public final class PortfolioView extends JPanel {
     private final JTable holdingsTable = new JTable(holdingsModel);
     private final JTable transactionsTable = new JTable(transactionsModel);
 
+
     public PortfolioView(
             PortfolioController controller,
             PortfolioViewModel viewModel,
-            String username) {
-        this(controller, viewModel, username, () -> { });
+            String username,
+            StockSearchPanel buySearchPanel,
+            StockSearchPanel sellSearchPanel) {
+
+        this(controller, viewModel, username, () -> {},
+                buySearchPanel, sellSearchPanel);
     }
 
     public PortfolioView(
             PortfolioController controller,
             PortfolioViewModel viewModel,
             String username,
-            Runnable closePriceFeed) {
+            Runnable closePriceFeed,
+            StockSearchPanel buySearchPanel,
+            StockSearchPanel sellSearchPanel) {
+
+        this.buyTickerField = Objects.requireNonNull(buySearchPanel);
+        this.sellTickerField = Objects.requireNonNull(sellSearchPanel);
 
         this.closePriceFeed = Objects.requireNonNull(closePriceFeed);
         this.controller = Objects.requireNonNull(controller);
@@ -221,7 +243,7 @@ public final class PortfolioView extends JPanel {
     }
 
     private void handleTrade(
-            JTextField tickerField,
+            StockSearchPanel tickerField,
             JTextField quantityField,
             boolean isBuy) {
 
@@ -408,5 +430,11 @@ public final class PortfolioView extends JPanel {
     private void showMessage(String message, boolean success) {
         messageLabel.setText(message == null ? "" : message);
         messageLabel.setForeground(success ? new Color(0, 128, 0) : Color.RED);
+    }
+
+    public void showSearchError(String message) {
+        if (!disposed) {
+            showMessage(message, false);
+        }
     }
 }

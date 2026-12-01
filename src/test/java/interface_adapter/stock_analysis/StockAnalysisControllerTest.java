@@ -4,7 +4,8 @@ import org.junit.jupiter.api.Test;
 import use_case.stock_analysis.StockAnalysisInputBoundary;
 import use_case.stock_analysis.StockAnalysisInputData;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class StockAnalysisControllerTest {
 

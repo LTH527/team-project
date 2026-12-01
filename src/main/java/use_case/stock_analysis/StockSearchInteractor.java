@@ -28,8 +28,7 @@ public class StockSearchInteractor
 
         // Validate the search keywords.
         if (inputData == null
-                || inputData.getKeywords() == null
-                || inputData.getKeywords().trim().isEmpty()) {
+                || inputData.getKeywords() == null) {
 
             presenter.prepareFailView(
                     "Please enter a company name or stock symbol.");

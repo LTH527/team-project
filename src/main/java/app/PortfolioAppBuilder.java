@@ -11,6 +11,8 @@ import use_case.portfolio.PortfolioOutputBoundary;
 import use_case.portfolio.StockPriceDataAccessInterface;
 import use_case.portfolio.PortfolioInputData;
 import view.PortfolioView;
+import view.StockSearchPanel;
+import java.util.concurrent.atomic.AtomicReference;
 
 import java.sql.SQLException;
 import java.util.Objects;
@@ -50,6 +52,25 @@ public final class PortfolioAppBuilder {
         PortfolioController controller =
                 new PortfolioController(interactor);
 
+        AtomicReference<PortfolioView> viewReference =
+                new AtomicReference<>();
+
+        StockSearchPanel buySearchPanel =
+                StockSearchAppBuilder.createSearchPanel(message -> {
+                    PortfolioView view = viewReference.get();
+                    if (view != null) {
+                        view.showSearchError(message);
+                    }
+                });
+
+        StockSearchPanel sellSearchPanel =
+                StockSearchAppBuilder.createSearchPanel(message -> {
+                    PortfolioView view = viewReference.get();
+                    if (view != null) {
+                        view.showSearchError(message);
+                    }
+                });
+
         if (priceDataAccess instanceof AlpacaStockDataAccess) {
             AlpacaStockDataAccess alpacaDataAccess =
                     (AlpacaStockDataAccess) priceDataAccess;
@@ -57,10 +78,29 @@ public final class PortfolioAppBuilder {
                     interactor.execute(new PortfolioInputData(
                             username,
                             PortfolioInputData.Operation.VIEW)));
-            return new PortfolioView(controller, viewModel, username, alpacaDataAccess::close);
+            PortfolioView view = new PortfolioView(
+                    controller,
+                    viewModel,
+                    username,
+                    alpacaDataAccess::close,
+                    buySearchPanel,
+                    sellSearchPanel
+            );
+
+            viewReference.set(view);
+            return view;
         }
 
-        return new PortfolioView(controller, viewModel, username);
+        PortfolioView view = new PortfolioView(
+                controller,
+                viewModel,
+                username,
+                buySearchPanel,
+                sellSearchPanel
+        );
+
+        viewReference.set(view);
+        return view;
     }
 
 }

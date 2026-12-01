@@ -1,6 +1,6 @@
 package app;
 
-import data_access.InMemoryStockSearchDataAccessObject;
+import data_access.AlpacaStockSearchDataAccessObject;
 import data_access.StockAnalysisDataAccessAdapter;
 
 import interface_adapter.stock_analysis.StockAnalysisController;
@@ -11,6 +11,7 @@ import interface_adapter.stock_analysis.StockSearchPresenter;
 import interface_adapter.stock_analysis.StockSearchViewModel;
 
 import stockprototype.AlpacaClient;
+import stockprototype.CachedStockDirectory;
 
 import use_case.stock_analysis.StockAnalysisDataAccessInterface;
 import use_case.stock_analysis.StockAnalysisInputBoundary;
@@ -23,6 +24,8 @@ import view.StockAnalysisView;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import java.util.concurrent.ExecutionException;
 
 /**
  * Builds and launches the stock analysis feature.
@@ -75,9 +78,10 @@ public final class StockAnalysisApp {
         StockSearchPresenter searchPresenter =
                 new StockSearchPresenter(searchViewModel);
 
-        // Step 8: Create the In-Memory Search Data Access.
-        InMemoryStockSearchDataAccessObject searchDataAccess =
-                new InMemoryStockSearchDataAccessObject();
+        // Step 8: Create the Alpaca Stock Search Data Access.
+        AlpacaStockSearchDataAccessObject searchDataAccess =
+                new AlpacaStockSearchDataAccessObject(
+                        CachedStockDirectory.forAlpaca(apiClient));
 
         // Step 9: Create the Stock Search Interactor.
         StockSearchInputBoundary searchInteractor =
@@ -88,13 +92,55 @@ public final class StockAnalysisApp {
         StockSearchController searchController =
                 new StockSearchController(searchInteractor);
 
-        // Step 11: Return the Stock Analysis View.
-        return new StockAnalysisView(
+        // Step 11: Create the Stock Analysis View.
+        StockAnalysisView view = new StockAnalysisView(
                 controller,
                 viewModel,
                 searchController,
                 searchViewModel
         );
+
+// Step 12: Configure retry and load the stock directory.
+        view.setRetryAction(
+                () -> loadStockDirectory(view, searchDataAccess));
+
+        loadStockDirectory(view, searchDataAccess);
+
+        return view;
+    }
+
+    private static void loadStockDirectory(
+            StockAnalysisView view,
+            AlpacaStockSearchDataAccessObject searchDataAccess) {
+
+        view.setDirectoryLoading(true);
+
+        SwingWorker<Void, Void> directoryLoader =
+                new SwingWorker<>() {
+
+                    @Override
+                    protected Void doInBackground() throws Exception {
+                        searchDataAccess.preload();
+                        return null;
+                    }
+
+                    @Override
+                    protected void done() {
+                        try {
+                            get();
+                            view.setDirectoryLoading(false);
+                        }
+                        catch (InterruptedException exception) {
+                            Thread.currentThread().interrupt();
+                            view.showDirectoryError();
+                        }
+                        catch (ExecutionException exception) {
+                            view.showDirectoryError();
+                        }
+                    }
+                };
+
+        directoryLoader.execute();
     }
 
     public static void main(String[] args) {

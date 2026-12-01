@@ -5,8 +5,14 @@ import interface_adapter.watchlist.WatchListController;
 import interface_adapter.watchlist.WatchListViewModel;
 import interface_adapter.watchlist.WatchlistPresenter;
 import stockprototype.StockDataSource;
-import use_case.watchlist.*;
+import use_case.watchlist.WatchListDataAccessInterface;
+import use_case.watchlist.WatchListInteractor;
+import use_case.watchlist.WatchlistInputBoundary;
+import use_case.watchlist.WatchlistOutputBoundary;
+import use_case.watchlist.WatchlistStockDataAccessInterface;
 import view.WatchlistView;
+import view.StockSearchPanel;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class WatchListAppBuilder {
 
@@ -20,6 +26,27 @@ public class WatchListAppBuilder {
 
         WatchListController controller = new WatchListController(interactor);
 
-        return new WatchlistView(controller, viewModel, userName);
+        AtomicReference<WatchlistView> viewReference =
+                new AtomicReference<>();
+
+        StockSearchPanel searchPanel =
+                StockSearchAppBuilder.createSearchPanel(message -> {
+                    WatchlistView view = viewReference.get();
+
+                    if (view != null) {
+                        view.showSearchError(message);
+                    }
+                });
+
+        WatchlistView view = new WatchlistView(
+                controller,
+                viewModel,
+                userName,
+                searchPanel
+        );
+
+        viewReference.set(view);
+
+        return view;
     }
 }

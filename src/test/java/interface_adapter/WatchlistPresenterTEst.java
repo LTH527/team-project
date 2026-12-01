@@ -5,8 +5,6 @@ import interface_adapter.watchlist.WatchlistPresenter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import use_case.watchlist.WatchListOutputdata;
-import use_case.watchlist.WatchlistOutputBoundary;
-import view.WatchlistView;
 
 import java.util.ArrayList;
 import java.util.List;
