@@ -23,6 +23,7 @@ public class WatchlistView extends JPanel implements PropertyChangeListener {
     private final WatchListController controller;
     private final WatchListViewModel viewModel;
     private final String username;
+    private final Runnable closePriceFeed;
     private volatile boolean disposed;
 
     private final DefaultListModel<String> listModel = new DefaultListModel<>();
@@ -39,9 +40,19 @@ public class WatchlistView extends JPanel implements PropertyChangeListener {
             WatchListViewModel viewModel,
             String userName,
             StockSearchPanel stockSearchPanel) {
+        this(controller, viewModel, userName, stockSearchPanel, () -> { });
+    }
+
+    public WatchlistView(
+            WatchListController controller,
+            WatchListViewModel viewModel,
+            String userName,
+            StockSearchPanel stockSearchPanel,
+            Runnable closePriceFeed) {
         this.controller = controller;
         this.viewModel = viewModel;
         this.username = userName;
+        this.closePriceFeed = closePriceFeed;
 
         this.stockWatcherField = stockSearchPanel;
 
@@ -159,7 +170,11 @@ public class WatchlistView extends JPanel implements PropertyChangeListener {
     }
 
     public void dispose() {
+        if (disposed) {
+            return;
+        }
         disposed = true;
         viewModel.removePropertyChangeListener(this);
+        closePriceFeed.run();
     }
 }

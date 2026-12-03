@@ -3,12 +3,17 @@ package use_case.watchlist;
 import entity.Watchlist;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import use_case.stock_data.LiveStockPriceDataAccessInterface;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -42,20 +47,67 @@ public class WatchListInteractorTest {
         public List<Double> getStockPrice(String stockWatcher, int count) throws IOException {
             switch (stockWatcher) {
                 case "IBM":
-                    return List.of(100.0, 110.0);
+                    return List.of(110.0);
                 case "SHORT":
-                    return List.of(100.0);
+                    return List.of();
                 case "NULLP":
-                    return Arrays.asList(100.0, null);
+                    return Arrays.asList((Double) null);
                 case "NEG":
-                    return List.of(100.0, -5.0);
+                    return List.of(-5.0);
                 case "ZERO":
-                    return List.of(0.0, 10.0);
+                    return List.of(0.0);
                 case "NAN":
-                    return List.of(100.0, Double.NaN);
+                    return List.of(Double.NaN);
                 default:
                     throw new IOException("no data");
             }
+        }
+    }
+
+    private static class FakeLivePriceDataAccess
+            implements LiveStockPriceDataAccessInterface {
+        private final Map<String, BiConsumer<String, BigDecimal>> tickerListeners =
+                new HashMap<>();
+        private final Set<String> subscribedTickers = new HashSet<>();
+        private BiConsumer<String, BigDecimal> allPriceListener =
+                (ticker, price) -> { };
+
+        @Override
+        public BigDecimal getCurrentPrice(String ticker) {
+            return new BigDecimal("121.00");
+        }
+
+        @Override
+        public Subscription subscribe(
+                String ticker,
+                BiConsumer<String, BigDecimal> priceUpdateListener) {
+            subscribedTickers.add(ticker);
+            tickerListeners.put(ticker, priceUpdateListener);
+            return () -> {
+                subscribedTickers.remove(ticker);
+                tickerListeners.remove(ticker);
+            };
+        }
+
+        @Override
+        public Subscription addPriceUpdateListener(
+                BiConsumer<String, BigDecimal> priceUpdateListener) {
+            allPriceListener = priceUpdateListener;
+            return () -> allPriceListener = (ticker, price) -> { };
+        }
+
+        @Override
+        public void close() {
+            subscribedTickers.clear();
+            tickerListeners.clear();
+        }
+
+        private void emit(String ticker, String price) {
+            BiConsumer<String, BigDecimal> listener = tickerListeners.get(ticker);
+            if (listener != null) {
+                listener.accept(ticker, new BigDecimal(price));
+            }
+            allPriceListener.accept(ticker, new BigDecimal(price));
         }
     }
 
@@ -75,6 +127,7 @@ public class WatchListInteractorTest {
     }
 
     private FakeWatchListDataAccess dataAccess;
+    private FakeLivePriceDataAccess livePriceDataAccess;
     private FakePresenter presenter;
     private WatchListInteractor interactor;
 
@@ -82,7 +135,12 @@ public class WatchListInteractorTest {
     void setUp(){
         presenter = new FakePresenter();
         dataAccess = new FakeWatchListDataAccess();
-        interactor = new WatchListInteractor(dataAccess, new FakeStockDataAccess(), presenter);
+        livePriceDataAccess = new FakeLivePriceDataAccess();
+        interactor = new WatchListInteractor(
+                dataAccess,
+                new FakeStockDataAccess(),
+                livePriceDataAccess,
+                presenter);
     }
 
     @Test
@@ -115,8 +173,20 @@ public class WatchListInteractorTest {
 
         WatchListOutputdata.Change change = presenter.outputData.getChanges().get(0);
         assertEquals("IBM", change.getStockWatcher());
-        assertEquals(110.0, change.getLatestPrice());
+        assertEquals(121.0, change.getLatestPrice());
         assertEquals(10.0, change.getPercentChange(), 0.0001);
+    }
+
+    @Test
+    void liveTradeUpdatesPriceAndPercentAgainstPreviousClose() {
+        interactor.addStock(new WatchlistInputData("sam", "IBM"));
+
+        livePriceDataAccess.emit("IBM", "132.00");
+
+        WatchListOutputdata.Change change =
+                presenter.outputData.getChanges().get(0);
+        assertEquals(132.0, change.getLatestPrice());
+        assertEquals(20.0, change.getPercentChange(), 0.0001);
     }
 
     @Test
@@ -201,7 +271,7 @@ public class WatchListInteractorTest {
         interactor.addStock(new WatchlistInputData("sam", "IBM"));
         assertEquals(1, presenter.outputData.getChanges().size());
 
-        assertEquals(110.0, presenter.outputData.getChanges().get(0).getLatestPrice());
+        assertEquals(121.0, presenter.outputData.getChanges().get(0).getLatestPrice());
     }
 
     @Test
@@ -219,6 +289,7 @@ public class WatchListInteractorTest {
 
         interactor.removeStock(new WatchlistInputData("sam", " aapl "));
         assertTrue(presenter.outputData.getStockWatchers().isEmpty());
+        assertTrue(livePriceDataAccess.subscribedTickers.isEmpty());
 
         assertNull(presenter.errorMessage);
     }

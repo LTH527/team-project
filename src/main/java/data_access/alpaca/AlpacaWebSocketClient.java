@@ -69,6 +69,22 @@ public final class AlpacaWebSocketClient {
         }
     }
 
+    public synchronized void unsubscribe(String ticker) {
+        String normalized = ticker.trim().toUpperCase(Locale.ROOT);
+        if (closed || !subscribedTickers.remove(normalized)) {
+            return;
+        }
+
+        WebSocket socket = webSocket;
+        if (socket != null && authenticated) {
+            JSONObject message = new JSONObject();
+            message.put("action", "unsubscribe");
+            message.put("trades", new JSONArray().put(normalized));
+            socket.send(message.toString());
+        }
+        latestPrices.remove(normalized);
+    }
+
     public BigDecimal getLatestPrice(String ticker) {
         CachedPrice cached = latestPrices.get(
                 ticker.trim().toUpperCase(Locale.ROOT));
@@ -97,7 +113,7 @@ public final class AlpacaWebSocketClient {
         priceUpdateListener = (ticker, price) -> { };
         if (webSocket != null) {
             if (authenticated) {
-                webSocket.close(1000, "Portfolio view closed");
+                webSocket.close(1000, "Price feed closed");
             } else {
                 webSocket.cancel();
             }
