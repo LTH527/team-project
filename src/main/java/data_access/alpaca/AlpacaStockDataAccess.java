@@ -5,14 +5,18 @@ import okhttp3.Request;
 import okhttp3.Response;
 import stockprototype.StockSymbol;
 import use_case.portfolio.StockPriceDataAccessInterface;
+import use_case.stock_data.LiveStockPriceDataAccessInterface;
 
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 
 public final class AlpacaStockDataAccess
-        implements StockPriceDataAccessInterface, AutoCloseable {
+        implements StockPriceDataAccessInterface,
+        LiveStockPriceDataAccessInterface {
 
     private static final String SNAPSHOT_URL =
             "https://data.alpaca.markets/v2/stocks/snapshots";
@@ -21,8 +25,10 @@ public final class AlpacaStockDataAccess
     private final String apiSecret;
     private final AlpacaWebSocketClient webSocketClient;
     private final OkHttpClient httpClient;
-    private volatile BiConsumer<String, BigDecimal> priceUpdateListener =
-            (ticker, price) -> { };
+    private final ConcurrentHashMap<String, Set<BiConsumer<String, BigDecimal>>>
+            tickerListeners = new ConcurrentHashMap<>();
+    private final Set<BiConsumer<String, BigDecimal>> allPriceListeners =
+            ConcurrentHashMap.newKeySet();
 
     public AlpacaStockDataAccess(String apiKey, String apiSecret) {
         this(apiKey, apiSecret, new OkHttpClient(),
@@ -84,19 +90,62 @@ public final class AlpacaStockDataAccess
 
     @Override
     public void close() {
+        tickerListeners.clear();
+        allPriceListeners.clear();
         webSocketClient.close();
         httpClient.dispatcher().executorService().shutdown();
         httpClient.connectionPool().evictAll();
     }
 
-    public void setPriceUpdateListener(
+    @Override
+    public Subscription subscribe(
+            String ticker,
             BiConsumer<String, BigDecimal> priceUpdateListener) {
-        this.priceUpdateListener = Objects.requireNonNull(
+        String normalized = StockSymbol.normalize(ticker);
+        BiConsumer<String, BigDecimal> listener = Objects.requireNonNull(
                 priceUpdateListener, "priceUpdateListener must not be null");
+        tickerListeners.compute(normalized, (key, existing) -> {
+            Set<BiConsumer<String, BigDecimal>> listeners = existing;
+            if (listeners == null) {
+                listeners = ConcurrentHashMap.newKeySet();
+            }
+            listeners.add(listener);
+            webSocketClient.subscribe(normalized);
+            return listeners;
+        });
+
+        return () -> {
+            tickerListeners.computeIfPresent(normalized, (key, listeners) -> {
+                listeners.remove(listener);
+                if (listeners.isEmpty()) {
+                    webSocketClient.unsubscribe(normalized);
+                    return null;
+                }
+                return listeners;
+            });
+        };
+    }
+
+    @Override
+    public Subscription addPriceUpdateListener(
+            BiConsumer<String, BigDecimal> priceUpdateListener) {
+        BiConsumer<String, BigDecimal> listener = Objects.requireNonNull(
+                priceUpdateListener, "priceUpdateListener must not be null");
+        allPriceListeners.add(listener);
+        return () -> allPriceListeners.remove(listener);
     }
 
     private void notifyPriceUpdate(String ticker, BigDecimal price) {
-        priceUpdateListener.accept(ticker, price);
+        Set<BiConsumer<String, BigDecimal>> listeners =
+                tickerListeners.get(ticker);
+        if (listeners != null) {
+            for (BiConsumer<String, BigDecimal> listener : listeners) {
+                listener.accept(ticker, price);
+            }
+        }
+        for (BiConsumer<String, BigDecimal> listener : allPriceListeners) {
+            listener.accept(ticker, price);
+        }
     }
 
     private static String requireCredential(String value, String name) {

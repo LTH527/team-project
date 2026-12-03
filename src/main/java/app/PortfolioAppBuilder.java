@@ -10,6 +10,7 @@ import use_case.portfolio.PortfolioInteractor;
 import use_case.portfolio.PortfolioOutputBoundary;
 import use_case.portfolio.StockPriceDataAccessInterface;
 import use_case.portfolio.PortfolioInputData;
+import use_case.stock_data.LiveStockPriceDataAccessInterface;
 import view.PortfolioView;
 import view.StockSearchPanel;
 import java.util.concurrent.atomic.AtomicReference;
@@ -36,8 +37,11 @@ public final class PortfolioAppBuilder {
             throw new IllegalArgumentException(
                     "Please configure Alpaca API credentials.");
         }
-        StockPriceDataAccessInterface priceDataAccess =
+        AlpacaStockDataAccess alpacaDataAccess =
                 new AlpacaStockDataAccess(alpacaKey, alpacaSecret);
+        StockPriceDataAccessInterface priceDataAccess = alpacaDataAccess;
+        LiveStockPriceDataAccessInterface livePriceDataAccess =
+                alpacaDataAccess;
 
         PortfolioViewModel viewModel = new PortfolioViewModel();
         PortfolioOutputBoundary presenter =
@@ -71,30 +75,20 @@ public final class PortfolioAppBuilder {
                     }
                 });
 
-        if (priceDataAccess instanceof AlpacaStockDataAccess) {
-            AlpacaStockDataAccess alpacaDataAccess =
-                    (AlpacaStockDataAccess) priceDataAccess;
-            alpacaDataAccess.setPriceUpdateListener((ticker, price) ->
-                    interactor.execute(new PortfolioInputData(
-                            username,
-                            PortfolioInputData.Operation.VIEW)));
-            PortfolioView view = new PortfolioView(
-                    controller,
-                    viewModel,
-                    username,
-                    alpacaDataAccess::close,
-                    buySearchPanel,
-                    sellSearchPanel
-            );
-
-            viewReference.set(view);
-            return view;
-        }
+        LiveStockPriceDataAccessInterface.Subscription priceUpdates =
+                livePriceDataAccess.addPriceUpdateListener((ticker, price) ->
+                        interactor.execute(new PortfolioInputData(
+                                username,
+                                PortfolioInputData.Operation.VIEW)));
 
         PortfolioView view = new PortfolioView(
                 controller,
                 viewModel,
                 username,
+                () -> {
+                    priceUpdates.close();
+                    livePriceDataAccess.close();
+                },
                 buySearchPanel,
                 sellSearchPanel
         );

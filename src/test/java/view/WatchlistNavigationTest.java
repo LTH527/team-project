@@ -7,6 +7,7 @@ import interface_adapter.watchlist.WatchlistPresenter;
 import org.junit.jupiter.api.Test;
 import use_case.watchlist.WatchListDataAccessInterface;
 import use_case.watchlist.WatchListInteractor;
+import use_case.stock_data.LiveStockPriceDataAccessInterface;
 import interface_adapter.stock_analysis.StockSearchController;
 import interface_adapter.stock_analysis.StockSearchViewModel;
 
@@ -16,12 +17,14 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -84,10 +87,35 @@ class WatchlistNavigationTest {
     }
 
     private WatchlistView open(WatchListViewModel model) {
+        LiveStockPriceDataAccessInterface livePriceDataAccess =
+                new LiveStockPriceDataAccessInterface() {
+                    @Override
+                    public BigDecimal getCurrentPrice(String ticker) {
+                        return BigDecimal.ONE;
+                    }
+
+                    @Override
+                    public Subscription subscribe(
+                            String ticker,
+                            BiConsumer<String, BigDecimal> listener) {
+                        return () -> { };
+                    }
+
+                    @Override
+                    public Subscription addPriceUpdateListener(
+                            BiConsumer<String, BigDecimal> listener) {
+                        return () -> { };
+                    }
+
+                    @Override
+                    public void close() {
+                    }
+                };
         WatchListInteractor interactor =
                 new WatchListInteractor(
                         account,
                         (stock, days) -> List.of(),
+                        livePriceDataAccess,
                         new WatchlistPresenter(model));
 
         StockSearchPanel searchPanel = new StockSearchPanel(

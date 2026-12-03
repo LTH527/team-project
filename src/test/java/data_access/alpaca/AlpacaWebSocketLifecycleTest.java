@@ -5,9 +5,12 @@ import okhttp3.Request;
 import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
 import okio.ByteString;
+import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -72,6 +75,31 @@ class AlpacaWebSocketLifecycleTest {
         assertNull(transport.sockets.poll(2500, TimeUnit.MILLISECONDS));
     }
 
+    @Test
+    void unsubscribingStopsTheTickerFromTheTradeFeed() {
+        RecordingClient transport = new RecordingClient();
+        AlpacaWebSocketClient feed = new AlpacaWebSocketClient(
+                "key", "secret", transport);
+        try {
+            RecordingSocket socket = transport.sockets.remove();
+            socket.listener.onMessage(
+                    socket, "[{\"T\":\"success\",\"msg\":\"authenticated\"}]");
+
+            feed.subscribe("NVDA");
+            feed.unsubscribe("NVDA");
+
+            assertEquals(2, socket.sentMessages.size());
+            assertEquals(
+                    "subscribe",
+                    new JSONObject(socket.sentMessages.get(0)).getString("action"));
+            assertEquals(
+                    "unsubscribe",
+                    new JSONObject(socket.sentMessages.get(1)).getString("action"));
+        } finally {
+            feed.close();
+        }
+    }
+
     private static final class RecordingClient extends OkHttpClient {
         private final BlockingQueue<RecordingSocket> sockets = new LinkedBlockingQueue<>();
 
@@ -86,6 +114,7 @@ class AlpacaWebSocketLifecycleTest {
     private static final class RecordingSocket implements WebSocket {
         private final Request request;
         private final WebSocketListener listener;
+        private final List<String> sentMessages = new ArrayList<>();
         private int messages;
         private int closes;
         private int cancels;
@@ -108,6 +137,7 @@ class AlpacaWebSocketLifecycleTest {
         @Override
         public boolean send(String text) {
             messages++;
+            sentMessages.add(text);
             return true;
         }
 
