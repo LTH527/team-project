@@ -34,13 +34,12 @@ abstract class AccountFormPanel extends JPanel {
         cell.gridx = 0;
         cell.gridy++;
         cell.gridwidth = 1;
-        cell.weightx = 0;
         cell.insets = new Insets(0, 0, 10, 12);
         add(label, cell);
 
         AppTheme.field(input);
+        input.setColumns(20);
         cell.gridx = 1;
-        cell.weightx = 1;
         cell.insets = new Insets(0, 0, 10, 0);
         add(input, cell);
     }
@@ -54,7 +53,6 @@ abstract class AccountFormPanel extends JPanel {
         cell.gridx = 0;
         cell.gridy++;
         cell.gridwidth = 2;
-        cell.weighty = 1;
         cell.fill = GridBagConstraints.HORIZONTAL;
         cell.anchor = GridBagConstraints.FIRST_LINE_START;
         cell.insets = new Insets(0, 0, 0, 0);

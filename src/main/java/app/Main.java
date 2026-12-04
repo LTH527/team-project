@@ -22,6 +22,8 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
 
 public class Main {
 
@@ -52,9 +54,10 @@ public class Main {
             // Use CardLayout to switch between views
             JPanel mainPanel = AppTheme.panel(new CardLayout());
 
-            mainPanel.add(signupView, "signup");
-            mainPanel.add(loginView, "login");
-            mainPanel.add(mainMenuView, "mainMenu");
+            Dimension accountSize = new Dimension(445, 250);
+            mainPanel.add(AppTheme.fitToWindow(signupView, accountSize), "signup");
+            mainPanel.add(AppTheme.fitToWindow(loginView, accountSize), "login");
+            mainPanel.add(AppTheme.fitToWindow(mainMenuView, new Dimension(390, 235)), "mainMenu");
 
             CardLayout cardLayout =
                     (CardLayout) mainPanel.getLayout();
@@ -63,7 +66,7 @@ public class Main {
             JButton signupButton = new JButton("Sign Up");
             JButton loginButton = new JButton("Log In");
 
-            JPanel navigationPanel = navigationBar(signupButton, loginButton);
+            JPanel navigationPanel = navigationBar(new FlowLayout(FlowLayout.CENTER, 8, 0), signupButton, loginButton);
             Runnable showSignup = () -> showAccountForm(mainPanel, cardLayout, "signup", signupButton, loginButton);
             Runnable showLogin = () -> showAccountForm(mainPanel, cardLayout, "login", loginButton, signupButton);
             signupButton.addActionListener(e -> showSignup.run());
@@ -82,7 +85,6 @@ public class Main {
                 userDAO.setCurrentUsername(null);
                 loginView.resetLoginForm();
                 navigationPanel.setVisible(true);
-                frame.setSize(500, 400);
                 showLogin.run();
             });
 
@@ -92,8 +94,7 @@ public class Main {
                     JPanel stockAnalysisView =
                             StockAnalysisApp.createStockAnalysisView();
 
-                    openFeature(frame, mainPanel, "stockAnalysis", stockAnalysisView,
-                            new Dimension(900, 650), null);
+                    openFeature(mainPanel, "stockAnalysis", stockAnalysisView, null);
 
                 } catch (IllegalArgumentException e) {
                     AppTheme.showError(frame, e.getMessage(), "Stock Analysis");
@@ -106,8 +107,7 @@ public class Main {
                     JPanel comparisonView =
                             StockComparisonApp.createPanel(args);
 
-                    openFeature(frame, mainPanel, "comparison", comparisonView,
-                            new Dimension(1100, 750), null);
+                    openFeature(mainPanel, "comparison", comparisonView, null);
 
                 } catch (Exception e) {
                     AppTheme.showError(frame, e.getMessage(), "Stock Comparison");
@@ -126,8 +126,7 @@ public class Main {
                                     new AccountWatchListDataAccessObject()
                             );
 
-                    openFeature(frame, mainPanel, "watchlist", watchlistView,
-                            new Dimension(900, 600), watchlistView::dispose);
+                    openFeature(mainPanel, "watchlist", watchlistView, watchlistView::dispose);
 
                 } catch (Exception e) {
                     AppTheme.showError(frame, e.getMessage(), "Watchlist");
@@ -142,8 +141,7 @@ public class Main {
                     PortfolioView portfolioView =
                             PortfolioAppBuilder.createPortfolioView(username);
 
-                    openFeature(frame, mainPanel, "portfolio", portfolioView,
-                            new Dimension(1100, 750), portfolioView::dispose);
+                    openFeature(mainPanel, "portfolio", portfolioView, portfolioView::dispose);
 
                 } catch (Exception e) {
                     AppTheme.showError(frame, e.getMessage(), "Investment Portfolio");
@@ -164,14 +162,14 @@ public class Main {
             frame.setDefaultCloseOperation(
                     JFrame.EXIT_ON_CLOSE);
 
-            frame.setSize(500, 400);
+            Rectangle available = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+            frame.setSize(Math.min(1100, available.width), Math.min(750, available.height));
             frame.setLocationRelativeTo(null);
             frame.setVisible(true);
         });
     }
 
-    private static void openFeature(JFrame frame, JPanel pages, String name, JPanel view,
-                                    Dimension size, Runnable onLeave) {
+    private static void openFeature(JPanel pages, String name, JPanel view, Runnable onLeave) {
         CardLayout cards = (CardLayout) pages.getLayout();
         JPanel page = AppTheme.panel(new BorderLayout());
         JButton back = new JButton("Back to Main Menu");
@@ -181,12 +179,10 @@ public class Main {
             }
             cards.show(pages, "mainMenu");
             pages.remove(page);
-            frame.setSize(500, 400);
         });
-        page.add(navigationBar(back), BorderLayout.NORTH);
+        page.add(navigationBar(new FlowLayout(FlowLayout.LEADING, 8, 0), back), BorderLayout.NORTH);
         page.add(view, BorderLayout.CENTER);
         pages.add(page, name);
-        frame.setSize(size);
         cards.show(pages, name);
     }
 
@@ -201,8 +197,8 @@ public class Main {
         cards.show(pages, page);
     }
 
-    private static JPanel navigationBar(JButton... buttons) {
-        JPanel bar = AppTheme.panel(new FlowLayout(FlowLayout.LEADING, 8, 0));
+    private static JPanel navigationBar(FlowLayout layout, JButton... buttons) {
+        JPanel bar = AppTheme.panel(layout);
         bar.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.GRID),
                 BorderFactory.createEmptyBorder(8, 12, 8, 12)));

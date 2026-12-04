@@ -1,8 +1,10 @@
 package view.theme;
 
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.LayoutManager;
@@ -150,6 +152,18 @@ public final class AppTheme {
         pane.setBorder(BorderFactory.createLineBorder(GRID));
         styleScrollBar(pane.getVerticalScrollBar());
         styleScrollBar(pane.getHorizontalScrollBar());
+        return pane;
+    }
+
+    /** Fill the viewport, with scrollbars only below the content's usable size. */
+    public static JScrollPane fitToWindow(JPanel content, Dimension minimumContentSize) {
+        JPanel page = panel(new BorderLayout());
+        page.setPreferredSize(minimumContentSize);
+        page.add(content, BorderLayout.CENTER);
+        JScrollPane pane = scroll(new JScrollPane(page));
+        pane.setBorder(BorderFactory.createEmptyBorder());
+        pane.getHorizontalScrollBar().setUnitIncrement(20);
+        pane.getVerticalScrollBar().setUnitIncrement(20);
         return pane;
     }
 

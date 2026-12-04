@@ -18,6 +18,8 @@ import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
+import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.beans.PropertyChangeListener;
@@ -93,9 +95,9 @@ public final class PortfolioView extends JPanel {
         this.viewModel = Objects.requireNonNull(viewModel);
         this.username = Objects.requireNonNull(username);
 
-        setLayout(new BorderLayout(10, 10));
-        setBackground(AppTheme.BACKGROUND);
-        setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
+        setLayout(new BorderLayout());
+        JPanel content = AppTheme.panel(new BorderLayout(10, 10));
+        content.setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
 
         AppTheme.button(buyButton);
         AppTheme.button(sellButton);
@@ -103,9 +105,10 @@ public final class PortfolioView extends JPanel {
         AppTheme.field(buyQuantityField);
         AppTheme.field(sellQuantityField);
 
-        add(createSummaryPanel(), BorderLayout.NORTH);
-        add(createMainPanel(), BorderLayout.CENTER);
-        add(createMessagePanel(), BorderLayout.SOUTH);
+        content.add(createSummaryPanel(), BorderLayout.NORTH);
+        content.add(createMainPanel(), BorderLayout.CENTER);
+        content.add(createMessagePanel(), BorderLayout.SOUTH);
+        add(AppTheme.fitToWindow(content, new Dimension(400, 530)), BorderLayout.CENTER);
 
         configureTables();
         viewModel.addPropertyChangeListener(displayListener);
@@ -145,9 +148,12 @@ public final class PortfolioView extends JPanel {
     }
 
     private JPanel createMainPanel() {
-        JPanel trades = AppTheme.panel(new GridLayout(1, 2, 10, 0));
-        trades.add(createTradePanel("Buy Stocks", buyTickerField, buyQuantityField, buyButton));
-        trades.add(createTradePanel("Sell Stocks", sellTickerField, sellQuantityField, sellButton));
+        GridLayout tradeGrid = new GridLayout(0, 2, 10, 8);
+        JPanel trades = AppTheme.panel(tradeGrid);
+        JPanel buy = createTradePanel("Buy Stocks", buyTickerField, buyQuantityField, buyButton);
+        JPanel sell = createTradePanel("Sell Stocks", sellTickerField, sellQuantityField, sellButton);
+        trades.add(buy);
+        trades.add(sell);
         buyButton.addActionListener(event -> handleBuy());
         sellButton.addActionListener(event -> handleSell());
 
@@ -155,7 +161,14 @@ public final class PortfolioView extends JPanel {
         tables.add(createTablePanel("Holdings", holdingsTable));
         tables.add(createTablePanel("Transaction History", transactionsTable));
 
-        JPanel main = AppTheme.panel(new BorderLayout(0, 8));
+        JPanel main = AppTheme.panel(new BorderLayout(0, 8) {
+            @Override
+            public void layoutContainer(Container parent) {
+                int formWidth = Math.max(buy.getPreferredSize().width, sell.getPreferredSize().width);
+                tradeGrid.setColumns(parent.getWidth() >= 2 * formWidth + tradeGrid.getHgap() ? 2 : 1);
+                super.layoutContainer(parent);
+            }
+        });
         main.add(trades, BorderLayout.NORTH);
         main.add(tables, BorderLayout.CENTER);
         return main;

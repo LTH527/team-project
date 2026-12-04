@@ -19,6 +19,9 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.Collections;
@@ -63,20 +66,26 @@ public class WatchlistView extends JPanel implements PropertyChangeListener {
         this.stockWatcherField = stockSearchPanel;
 
         viewModel.addPropertyChangeListener(this);
-        setLayout(new BorderLayout(0, 12));
+        setLayout(new BorderLayout());
         setBackground(AppTheme.BACKGROUND);
-        setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
+        JPanel content = AppTheme.panel(new BorderLayout(0, 12));
+        content.setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
 
         JButton addButton = new JButton("Add");
         AppTheme.button(addButton);
-        JPanel search = AppTheme.panel(new FlowLayout(FlowLayout.LEADING, 6, 4));
-        search.add(AppTheme.label("Ticker", AppTheme.MUTED));
-        search.add(stockWatcherField);
-        search.add(addButton);
+        JPanel search = AppTheme.panel(new BorderLayout(6, 0));
+        search.add(AppTheme.label("Ticker", AppTheme.MUTED), BorderLayout.WEST);
+        search.add(stockWatcherField, BorderLayout.CENTER);
+        search.add(addButton, BorderLayout.EAST);
         JPanel header = AppTheme.panel(new BorderLayout(0, 6));
-        header.add(AppTheme.heading("Watchlist"), BorderLayout.NORTH);
+        JPanel titleBar = AppTheme.panel(new BorderLayout());
+        titleBar.add(AppTheme.heading("Watchlist"), BorderLayout.WEST);
+        AppTheme.secondaryButton(backButton);
+        backButton.setVisible(false);
+        titleBar.add(backButton, BorderLayout.EAST);
+        header.add(titleBar, BorderLayout.NORTH);
         header.add(search, BorderLayout.CENTER);
-        add(header, BorderLayout.NORTH);
+        content.add(header, BorderLayout.NORTH);
 
         AppTheme.list(stockList);
         stockList.setBorder(BorderFactory.createEmptyBorder(5, 6, 5, 6));
@@ -100,26 +109,30 @@ public class WatchlistView extends JPanel implements PropertyChangeListener {
         AppTheme.scroll(quotes);
         quotes.setBorder(AppTheme.section("Price and daily change"));
 
-        JPanel prices = AppTheme.panel(new BorderLayout(12, 0));
-        prices.add(tickers, BorderLayout.WEST);
-        prices.add(quotes, BorderLayout.CENTER);
-        add(prices, BorderLayout.CENTER);
+        JPanel prices = AppTheme.panel(new GridBagLayout());
+        GridBagConstraints pane = new GridBagConstraints();
+        pane.fill = GridBagConstraints.BOTH;
+        pane.weighty = 1;
+        pane.weightx = 0.3;
+        pane.insets = new Insets(0, 0, 0, 12);
+        prices.add(tickers, pane);
+        pane.weightx = 0.7;
+        pane.insets = new Insets(0, 0, 0, 0);
+        prices.add(quotes, pane);
+        content.add(prices, BorderLayout.CENTER);
 
         JButton removeButton = new JButton("Remove Selected");
         JButton refreshButton = new JButton("Refresh prices");
         AppTheme.secondaryButton(removeButton);
         AppTheme.secondaryButton(refreshButton);
-        AppTheme.secondaryButton(backButton);
         JPanel actions = AppTheme.panel(new FlowLayout(FlowLayout.LEADING, 6, 4));
         actions.add(removeButton);
         actions.add(refreshButton);
-        actions.add(backButton);
         JPanel footer = AppTheme.panel(new BorderLayout(0, 4));
         footer.add(actions, BorderLayout.NORTH);
         footer.add(messageLabel, BorderLayout.SOUTH);
-        add(footer, BorderLayout.SOUTH);
-
-        backButton.setVisible(false);
+        content.add(footer, BorderLayout.SOUTH);
+        add(AppTheme.fitToWindow(content, new Dimension(325, 260)), BorderLayout.CENTER);
 
         addButton.addActionListener(event -> {
             String stockWatcher = stockWatcherField.getText();
