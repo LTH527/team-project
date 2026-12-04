@@ -15,6 +15,7 @@ import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.Collections;
 import java.util.List;
 
 public class WatchlistView extends JPanel implements PropertyChangeListener {
@@ -149,14 +150,26 @@ public class WatchlistView extends JPanel implements PropertyChangeListener {
             if (disposed) {
                 return;
             }
-            listModel.clear();
-            for(String stockWatcher : stockWatchers){
-                listModel.addElement(stockWatcher);
-            }
-
+            updateStockList(stockWatchers);
             changesArea.setText(changes);
             messageLabel.setText(error == null ? " " : error);
         });
+    }
+
+    private void updateStockList(List<String> symbols) {
+        if (symbols.equals(Collections.list(listModel.elements()))) {
+            return;
+        }
+
+        List<String> selectedSymbols = stockList.getSelectedValuesList();
+        listModel.clear();
+        listModel.addAll(symbols);
+        for (String symbol : selectedSymbols) {
+            int index = listModel.indexOf(symbol);
+            if (index >= 0) {
+                stockList.addSelectionInterval(index, index);
+            }
+        }
     }
 
     public void setOpenStockExplorerAction(Runnable action){
