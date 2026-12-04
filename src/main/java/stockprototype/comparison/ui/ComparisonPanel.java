@@ -7,6 +7,7 @@ import static view.theme.AppTheme.TEXT;
 import static view.theme.AppTheme.button;
 import static view.theme.AppTheme.changeColor;
 import static view.theme.AppTheme.field;
+import static view.theme.AppTheme.fitToWindow;
 import static view.theme.AppTheme.heading;
 import static view.theme.AppTheme.scroll;
 import static view.theme.AppTheme.label;
@@ -20,8 +21,8 @@ import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GridLayout;
 import java.awt.event.HierarchyEvent;
 import java.io.IOException;
 import java.util.concurrent.ExecutionException;
@@ -38,6 +39,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.TableColumn;
 import javax.swing.table.TableModel;
 
 import stockprototype.StockSymbolDirectory;
@@ -86,13 +88,12 @@ public final class ComparisonPanel extends JPanel implements ComparisonPresenter
     private SwingWorker<TickerSearch, Void> symbolLoader;
 
     public ComparisonPanel(CompareStocks useCase, boolean live, StockSymbolDirectory symbolDirectory) {
-        super(new BorderLayout(0, 10));
+        super(new BorderLayout());
         this.live = live;
         this.symbolDirectory = symbolDirectory;
         controller = new ComparisonController(useCase, new ComparisonPresenter(this));
         setBackground(BACKGROUND);
         setForeground(TEXT);
-        setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
         field(firstSymbol);
         field(secondSymbol);
         button(compare);
@@ -100,10 +101,13 @@ public final class ComparisonPanel extends JPanel implements ComparisonPresenter
         table(summary);
         table(history);
         setPreferredSize(new Dimension(840, 630));
-        add(buildForm(live), BorderLayout.NORTH);
+        JPanel content = panel(new BorderLayout(0, 10));
+        content.setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
+        content.add(buildForm(live), BorderLayout.NORTH);
         body.add(panel(new BorderLayout()), "empty");
         body.add(buildResults(), "results");
-        add(body, BorderLayout.CENTER);
+        content.add(body, BorderLayout.CENTER);
+        add(fitToWindow(content, new Dimension(480, 570)), BorderLayout.CENTER);
         compare.addActionListener(event -> submit());
         firstSymbol.addActionListener(event -> submit());
         secondSymbol.addActionListener(event -> submit());
@@ -154,7 +158,26 @@ public final class ComparisonPanel extends JPanel implements ComparisonPresenter
     }
 
     private JPanel buildForm(boolean live) {
-        JPanel form = panel(new BorderLayout(0, 6));
+        JPanel stocks = panel(new GridLayout(1, 2, 10, 0));
+        stocks.add(labeledControl("Stock 1", firstSymbol));
+        stocks.add(labeledControl("Stock 2", secondSymbol));
+        JPanel options = panel(new BorderLayout(10, 0));
+        options.add(labeledControl("Period", window), BorderLayout.CENTER);
+        options.add(compare, BorderLayout.LINE_END);
+
+        GridLayout rows = new GridLayout(0, 2, 12, 6);
+        JPanel fields = panel(rows);
+        fields.add(stocks);
+        fields.add(options);
+        JPanel form = new JPanel(new BorderLayout(0, 6)) {
+            @Override
+            public void setBounds(int x, int y, int width, int height) {
+                int groupWidth = Math.max(stocks.getPreferredSize().width, options.getPreferredSize().width);
+                rows.setColumns(width >= 2 * groupWidth + rows.getHgap() ? 2 : 1);
+                super.setBounds(x, y, width, height);
+            }
+        };
+        form.setBackground(BACKGROUND);
         JLabel title = heading("Compare two stocks");
         JLabel source = label(live ? "Alpaca · IEX exchange data"
                 : "Synthetic demo data · IBM, AAPL, MSFT, NVDA and TSLA", MUTED);
@@ -164,23 +187,18 @@ public final class ComparisonPanel extends JPanel implements ComparisonPresenter
         heading.add(source);
         form.add(heading, BorderLayout.NORTH);
 
-        JPanel fields = panel(new FlowLayout(FlowLayout.LEADING, 6, 6));
-        fields.add(labelFor("Stock 1", firstSymbol));
-        fields.add(firstSymbol);
-        fields.add(labelFor("Stock 2", secondSymbol));
-        fields.add(secondSymbol);
-        fields.add(labelFor("Period", window));
-        fields.add(window);
-        fields.add(compare);
         form.add(fields, BorderLayout.CENTER);
         form.add(status, BorderLayout.SOUTH);
         return form;
     }
 
-    private static JLabel labelFor(String label, JComponent field) {
-        JLabel component = label(label, MUTED);
-        component.setLabelFor(field);
-        return component;
+    private static JPanel labeledControl(String name, JComponent field) {
+        JPanel control = panel(new BorderLayout(6, 0));
+        JLabel caption = label(name, MUTED);
+        caption.setLabelFor(field);
+        control.add(caption, BorderLayout.LINE_START);
+        control.add(field, BorderLayout.CENTER);
+        return control;
     }
 
     private JPanel buildResults() {
@@ -222,8 +240,8 @@ public final class ComparisonPanel extends JPanel implements ComparisonPresenter
         chartAndHistory.add(period, BorderLayout.NORTH);
         chartAndHistory.add(data, BorderLayout.CENTER);
         results.add(chartAndHistory, BorderLayout.CENTER);
-        results.add(label("Raw closes in each stock’s quote currency. "
-                + "Price changes exclude dividend and split adjustments.", MUTED), BorderLayout.SOUTH);
+        results.add(label("<html>Raw closes in each stock’s quote currency. "
+                + "<br>Price changes exclude dividend and split adjustments.</html>", MUTED), BorderLayout.SOUTH);
         return results;
     }
 
@@ -265,6 +283,12 @@ public final class ComparisonPanel extends JPanel implements ComparisonPresenter
         performance.setText(leader);
         correlation.setText(returnCorrelation);
         summary.setModel(summaryData);
+        for (int index = 0; index < summary.getColumnCount(); index++) {
+            TableColumn column = summary.getColumnModel().getColumn(index);
+            int textWidth = summary.getTableHeader().getFontMetrics(summary.getTableHeader().getFont())
+                    .stringWidth(summary.getColumnName(index));
+            column.setPreferredWidth(textWidth + 16);
+        }
         final Color[] changes = {changeColor(result.firstChange.signum()), changeColor(result.secondChange.signum())};
         summary.getColumn("Price change").setCellRenderer(new DefaultTableCellRenderer() {
             @Override

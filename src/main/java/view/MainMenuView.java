@@ -7,7 +7,9 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 
 public class MainMenuView extends JPanel {
@@ -31,23 +33,27 @@ public class MainMenuView extends JPanel {
             new JButton("Log Out");
 
     public MainMenuView() {
-        setLayout(new BorderLayout(0, 20));
+        setLayout(new GridBagLayout());
         setBorder(BorderFactory.createEmptyBorder(20, 20, 16, 20));
         setBackground(AppTheme.BACKGROUND);
-        add(welcomeLabel, BorderLayout.NORTH);
+        JPanel menu = AppTheme.panel(new BorderLayout(0, 16));
+        menu.add(welcomeLabel, BorderLayout.NORTH);
 
         JPanel actions = AppTheme.panel(new GridLayout(2, 2, 12, 12));
         for (JButton button : new JButton[] {
                 stockAnalysisButton, comparisonButton, watchlistButton, portfolioButton}) {
             AppTheme.secondaryButton(button);
+            Dimension preferred = button.getPreferredSize();
+            button.setPreferredSize(new Dimension(Math.max(180, preferred.width), Math.max(46, preferred.height)));
             actions.add(button);
         }
-        add(actions, BorderLayout.CENTER);
+        menu.add(actions, BorderLayout.CENTER);
 
         AppTheme.secondaryButton(logoutButton);
         JPanel bottomPanel = AppTheme.panel(new FlowLayout(FlowLayout.TRAILING, 0, 0));
         bottomPanel.add(logoutButton);
-        add(bottomPanel, BorderLayout.SOUTH);
+        menu.add(bottomPanel, BorderLayout.SOUTH);
+        add(menu);
     }
 
     public void setUsername(String username) {

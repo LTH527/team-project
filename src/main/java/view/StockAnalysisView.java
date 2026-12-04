@@ -18,6 +18,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.plaf.basic.BasicSplitPaneUI;
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
@@ -51,9 +52,9 @@ public class StockAnalysisView extends JPanel
         this.controller = Objects.requireNonNull(controller);
         Objects.requireNonNull(viewModel);
 
-        setLayout(new BorderLayout(0, 10));
-        setBackground(AppTheme.BACKGROUND);
-        setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
+        setLayout(new BorderLayout());
+        JPanel content = AppTheme.panel(new BorderLayout(0, 10));
+        content.setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
 
         searchPanel = new StockSearchPanel(
                 searchController,
@@ -94,7 +95,7 @@ public class StockAnalysisView extends JPanel
         topPanel.add(searchPanel, BorderLayout.CENTER);
         topPanel.add(statusPanel, BorderLayout.SOUTH);
 
-        add(topPanel, BorderLayout.NORTH);
+        content.add(topPanel, BorderLayout.NORTH);
         chartPanel = new StockPriceChartPanel();
 
         JScrollPane resultScroll = new JScrollPane(resultArea);
@@ -114,7 +115,8 @@ public class StockAnalysisView extends JPanel
         splitPane.setDividerSize(5);
         splitPane.setResizeWeight(0.65);
 
-        add(splitPane, BorderLayout.CENTER);
+        content.add(splitPane, BorderLayout.CENTER);
+        add(AppTheme.fitToWindow(content, new Dimension(360, 390)), BorderLayout.CENTER);
 
         viewModel.addPropertyChangeListener(this);
     }

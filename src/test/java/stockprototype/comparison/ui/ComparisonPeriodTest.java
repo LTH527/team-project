@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
@@ -25,6 +27,47 @@ class ComparisonPeriodTest {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.US);
     private ComparisonPanel panel;
     private JComboBox<?> periods;
+
+    @Test
+    void comparisonControlsReflowAndChartRemainsUsableAfterResizing() throws Exception {
+        SwingUtilities.invokeAndWait(() -> panel = StockComparisonApp.createPanel(new String[]{"--demo"}));
+        compareAndCheckDates(60);
+
+        SwingUtilities.invokeAndWait(() -> {
+            JButton compare = namedComponent(JButton.class, "Compare");
+            Component first = namedComponent(JLabel.class, "Stock 1").getLabelFor();
+            IndexedPriceChart chart = namedComponent(IndexedPriceChart.class, "Indexed stock performance");
+            panel.setSize(1600, 900);
+            layoutTree(panel);
+            Point wideButton = SwingUtilities.convertPoint(compare, 0, 0, panel);
+            assertEquals(SwingUtilities.convertPoint(first, 0, 0, panel).y, wideButton.y);
+            assertTrue(wideButton.x > panel.getWidth() * 3 / 4);
+            assertTrue(chart.getWidth() > panel.getWidth() * 3 / 4);
+
+            panel.setSize(520, 580);
+            layoutTree(panel);
+            assertTrue(SwingUtilities.convertPoint(compare, 0, 0, panel).y
+                    >= SwingUtilities.convertPoint(first, 0, first.getHeight(), panel).y);
+            assertEquals(compare.getHeight(), compare.getVisibleRect().height);
+            assertEquals(compare.getWidth(), compare.getVisibleRect().width);
+            assertTrue(chart.getHeight() >= 100);
+
+            panel.setSize(360, 300);
+            layoutTree(panel);
+            chart.scrollRectToVisible(new Rectangle(0, 0, 160, 100));
+            assertTrue(chart.getVisibleRect().height >= 100);
+            assertTrue(chart.getVisibleRect().width >= 160);
+        });
+    }
+
+    private static void layoutTree(Container parent) {
+        parent.doLayout();
+        for (Component child : parent.getComponents()) {
+            if (child instanceof Container) {
+                layoutTree((Container) child);
+            }
+        }
+    }
 
     @Test
     void defaultAndShorterPeriodShowTheDatesActuallyCompared() throws Exception {
