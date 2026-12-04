@@ -3,23 +3,20 @@ package view;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginState;
 import interface_adapter.login.LoginViewModel;
+import view.theme.AppTheme;
 
-import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
-import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
-import java.awt.Color;
-import java.awt.Component;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 
-public class LoginView extends JPanel
+public class LoginView extends AccountFormPanel
         implements PropertyChangeListener {
 
     private final LoginViewModel loginViewModel;
@@ -38,36 +35,16 @@ public class LoginView extends JPanel
             new JButton("Log In");
 
     private final JLabel errorLabel =
-            new JLabel("");
+            AppTheme.label("", AppTheme.LOSS);
 
     public LoginView(LoginViewModel loginViewModel) {
+        super("Log In");
         this.loginViewModel = loginViewModel;
         this.loginViewModel.addPropertyChangeListener(this);
 
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-
-        JLabel title = new JLabel("Log In");
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JPanel usernamePanel = new JPanel();
-        usernamePanel.add(new JLabel("Username:"));
-        usernamePanel.add(usernameInputField);
-
-        JPanel passwordPanel = new JPanel();
-        passwordPanel.add(new JLabel("Password:"));
-        passwordPanel.add(passwordInputField);
-
-        JPanel buttonPanel = new JPanel();
-        buttonPanel.add(loginButton);
-
-        errorLabel.setForeground(Color.RED);
-        errorLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        add(title);
-        add(usernamePanel);
-        add(passwordPanel);
-        add(buttonPanel);
-        add(errorLabel);
+        addField("Username:", usernameInputField);
+        addField("Password:", passwordInputField);
+        addSubmit(loginButton, errorLabel);
 
         loginButton.addActionListener(event -> {
             if (loginController == null || !loginButton.isEnabled()) {
@@ -79,7 +56,7 @@ public class LoginView extends JPanel
                     passwordInputField.getPassword());
 
             loginButton.setEnabled(false);
-            errorLabel.setForeground(Color.GRAY);
+            errorLabel.setForeground(AppTheme.MUTED);
             errorLabel.setText("Logging in...");
 
             SwingWorker<Void, Void> worker = new SwingWorker<>() {
@@ -97,15 +74,15 @@ public class LoginView extends JPanel
                     }
                     catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
-                        errorLabel.setForeground(Color.RED);
+                        errorLabel.setForeground(AppTheme.LOSS);
                         errorLabel.setText("Login was interrupted.");
                     }
                     catch (ExecutionException e) {
-                        errorLabel.setForeground(Color.RED);
+                        errorLabel.setForeground(AppTheme.LOSS);
                         errorLabel.setText("An unexpected login error occurred.");
                     }
                     catch (java.util.concurrent.CancellationException e) {
-                        errorLabel.setForeground(Color.RED);
+                        errorLabel.setForeground(AppTheme.LOSS);
                         errorLabel.setText("Login was cancelled.");
                     }
                     finally {
@@ -132,7 +109,7 @@ public class LoginView extends JPanel
         usernameInputField.setText("");
         passwordInputField.setText("");
         errorLabel.setText("");
-        errorLabel.setForeground(Color.RED);
+        errorLabel.setForeground(AppTheme.LOSS);
         loginButton.setEnabled(true);
     }
 
@@ -151,11 +128,11 @@ public class LoginView extends JPanel
         LoginState state = loginViewModel.getState();
 
         if (state.getLoginError() != null) {
-            errorLabel.setForeground(Color.RED);
+            errorLabel.setForeground(AppTheme.LOSS);
             errorLabel.setText(state.getLoginError());
         }
         else {
-            errorLabel.setForeground(new Color(0, 128, 0));
+            errorLabel.setForeground(AppTheme.GAIN);
             errorLabel.setText(
                     "Login successful! Welcome, "
                             + state.getUsername() + "!");

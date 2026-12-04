@@ -1,17 +1,19 @@
 package stockprototype.comparison.ui;
 
-import static stockprototype.comparison.ui.ComparisonTheme.BACKGROUND;
-import static stockprototype.comparison.ui.ComparisonTheme.LOSS;
-import static stockprototype.comparison.ui.ComparisonTheme.MUTED;
-import static stockprototype.comparison.ui.ComparisonTheme.TEXT;
-import static stockprototype.comparison.ui.ComparisonTheme.button;
-import static stockprototype.comparison.ui.ComparisonTheme.changeColor;
-import static stockprototype.comparison.ui.ComparisonTheme.field;
-import static stockprototype.comparison.ui.ComparisonTheme.label;
-import static stockprototype.comparison.ui.ComparisonTheme.panel;
-import static stockprototype.comparison.ui.ComparisonTheme.period;
-import static stockprototype.comparison.ui.ComparisonTheme.table;
-import static stockprototype.comparison.ui.ComparisonTheme.tabs;
+import static view.theme.AppTheme.BACKGROUND;
+import static view.theme.AppTheme.LOSS;
+import static view.theme.AppTheme.MUTED;
+import static view.theme.AppTheme.TEXT;
+import static view.theme.AppTheme.button;
+import static view.theme.AppTheme.changeColor;
+import static view.theme.AppTheme.field;
+import static view.theme.AppTheme.heading;
+import static view.theme.AppTheme.scroll;
+import static view.theme.AppTheme.label;
+import static view.theme.AppTheme.panel;
+import static view.theme.AppTheme.period;
+import static view.theme.AppTheme.table;
+import static view.theme.AppTheme.tabs;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -153,8 +155,7 @@ public final class ComparisonPanel extends JPanel implements ComparisonPresenter
 
     private JPanel buildForm(boolean live) {
         JPanel form = panel(new BorderLayout(0, 6));
-        JLabel title = label("Compare two stocks", TEXT);
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 24f));
+        JLabel title = heading("Compare two stocks");
         JLabel source = label(live ? "Alpaca · IEX exchange data"
                 : "Synthetic demo data · IBM, AAPL, MSFT, NVDA and TSLA", MUTED);
         JPanel heading = panel(null);
@@ -213,10 +214,8 @@ public final class ComparisonPanel extends JPanel implements ComparisonPresenter
         history.getTableHeader().setReorderingAllowed(false);
         history.getAccessibleContext().setAccessibleName("Shared daily closing prices");
         history.setFillsViewportHeight(true);
-        JScrollPane historyScroll = new JScrollPane(history);
+        JScrollPane historyScroll = scroll(new JScrollPane(history));
         historyScroll.setBorder(BorderFactory.createEmptyBorder());
-        historyScroll.getViewport().setBackground(BACKGROUND);
-        historyScroll.setBackground(BACKGROUND);
         data.addTab("Closing prices", historyScroll);
         JPanel chartAndHistory = panel(new BorderLayout(0, 4));
         period.getAccessibleContext().setAccessibleName("Comparison date range");

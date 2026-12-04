@@ -1,18 +1,19 @@
 package view;
 
+import view.theme.AppTheme;
+
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
-import java.awt.Font;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
 
 public class MainMenuView extends JPanel {
 
     private final JLabel welcomeLabel =
-            new JLabel("Welcome!", SwingConstants.CENTER);
+            AppTheme.heading("Welcome!");
 
     private final JButton stockAnalysisButton =
             new JButton("Single Stock Analysis");
@@ -30,28 +31,22 @@ public class MainMenuView extends JPanel {
             new JButton("Log Out");
 
     public MainMenuView() {
-        setLayout(new BorderLayout(15, 15));
-        setBorder(BorderFactory.createEmptyBorder(
-                30, 40, 30, 40));
-
-        welcomeLabel.setFont(
-                new Font("SansSerif", Font.BOLD, 24));
-
+        setLayout(new BorderLayout(0, 20));
+        setBorder(BorderFactory.createEmptyBorder(20, 20, 16, 20));
+        setBackground(AppTheme.BACKGROUND);
         add(welcomeLabel, BorderLayout.NORTH);
 
-        JPanel buttonPanel =
-                new JPanel(new GridLayout(4, 1, 10, 15));
+        JPanel actions = AppTheme.panel(new GridLayout(2, 2, 12, 12));
+        for (JButton button : new JButton[] {
+                stockAnalysisButton, comparisonButton, watchlistButton, portfolioButton}) {
+            AppTheme.secondaryButton(button);
+            actions.add(button);
+        }
+        add(actions, BorderLayout.CENTER);
 
-        buttonPanel.add(stockAnalysisButton);
-        buttonPanel.add(comparisonButton);
-        buttonPanel.add(watchlistButton);
-        buttonPanel.add(portfolioButton);
-
-        add(buttonPanel, BorderLayout.CENTER);
-
-        JPanel bottomPanel = new JPanel();
+        AppTheme.secondaryButton(logoutButton);
+        JPanel bottomPanel = AppTheme.panel(new FlowLayout(FlowLayout.TRAILING, 0, 0));
         bottomPanel.add(logoutButton);
-
         add(bottomPanel, BorderLayout.SOUTH);
     }
 

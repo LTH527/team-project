@@ -3,25 +3,31 @@ package view;
 import interface_adapter.watchlist.WatchListController;
 import interface_adapter.watchlist.WatchListViewModel;
 
+import view.theme.AppTheme;
+
+import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
+import javax.swing.ListCellRenderer;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 public class WatchlistView extends JPanel implements PropertyChangeListener {
 
     private static final WatchlistTaskQueue ACCOUNT_TASKS = new WatchlistTaskQueue();
-    private final WatchListController controller;
     private final WatchListViewModel viewModel;
     private final String username;
     private final Runnable closePriceFeed;
@@ -31,10 +37,10 @@ public class WatchlistView extends JPanel implements PropertyChangeListener {
     private final JList<String> stockList = new JList<>(listModel);
     private final StockSearchPanel stockWatcherField;
     private final JTextArea changesArea = new JTextArea(6, 25);
-    private final JLabel messageLabel = new JLabel(" ");
+    private final JLabel messageLabel = AppTheme.label(" ", AppTheme.MUTED);
+    private Map<String, Integer> changeDirections = Map.of();
 
     private final JButton backButton = new JButton("Back");
-    private final JButton explorerButton = new JButton("Open Stock Explorer");
 
     public WatchlistView(
             WatchListController controller,
@@ -50,7 +56,6 @@ public class WatchlistView extends JPanel implements PropertyChangeListener {
             String userName,
             StockSearchPanel stockSearchPanel,
             Runnable closePriceFeed) {
-        this.controller = controller;
         this.viewModel = viewModel;
         this.username = userName;
         this.closePriceFeed = closePriceFeed;
@@ -58,38 +63,62 @@ public class WatchlistView extends JPanel implements PropertyChangeListener {
         this.stockWatcherField = stockSearchPanel;
 
         viewModel.addPropertyChangeListener(this);
-        setLayout(new BorderLayout(5, 5));
+        setLayout(new BorderLayout(0, 12));
+        setBackground(AppTheme.BACKGROUND);
+        setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
 
-        // add stock
-        JPanel topPanel = new JPanel();
         JButton addButton = new JButton("Add");
-        topPanel.add(new JLabel("Ticker"));
-        topPanel.add(stockWatcherField);
-        topPanel.add(addButton);
-        add(topPanel, BorderLayout.NORTH);
+        AppTheme.button(addButton);
+        JPanel search = AppTheme.panel(new FlowLayout(FlowLayout.LEADING, 6, 4));
+        search.add(AppTheme.label("Ticker", AppTheme.MUTED));
+        search.add(stockWatcherField);
+        search.add(addButton);
+        JPanel header = AppTheme.panel(new BorderLayout(0, 6));
+        header.add(AppTheme.heading("Watchlist"), BorderLayout.NORTH);
+        header.add(search, BorderLayout.CENTER);
+        add(header, BorderLayout.NORTH);
 
-        //List of stockwatchers(tickers) w/ latest changes
+        AppTheme.list(stockList);
+        stockList.setBorder(BorderFactory.createEmptyBorder(5, 6, 5, 6));
+        stockList.getAccessibleContext().setAccessibleName("Saved tickers");
+        ListCellRenderer<? super String> renderer = stockList.getCellRenderer();
+        stockList.setCellRenderer((list, symbol, index, selected, focused) -> {
+            Component cell = renderer.getListCellRendererComponent(list, symbol, index, selected, focused);
+            cell.setForeground(AppTheme.changeColor(changeDirections.getOrDefault(symbol, 0)));
+            return cell;
+        });
+        JScrollPane tickers = new JScrollPane(stockList);
+        AppTheme.scroll(tickers);
+        tickers.setBorder(AppTheme.section("Saved tickers"));
+        tickers.setPreferredSize(new Dimension(190, 150));
+
+        AppTheme.textArea(changesArea);
+        changesArea.setBorder(BorderFactory.createEmptyBorder(5, 6, 5, 6));
         changesArea.setEditable(false);
-        JPanel centerPanel = new JPanel(new GridLayout(1, 2, 5, 5));
-        centerPanel.add(new JScrollPane(stockList));
-        centerPanel.add(new JScrollPane(changesArea));
-        add(centerPanel, BorderLayout.CENTER);
+        changesArea.getAccessibleContext().setAccessibleName("Latest prices and daily changes");
+        JScrollPane quotes = new JScrollPane(changesArea);
+        AppTheme.scroll(quotes);
+        quotes.setBorder(AppTheme.section("Price and daily change"));
 
-        //buttons and message at the bottom
-        JPanel bottomPanek = new JPanel(new GridLayout(2, 1));
-        JPanel buttonPanel = new JPanel();
+        JPanel prices = AppTheme.panel(new BorderLayout(12, 0));
+        prices.add(tickers, BorderLayout.WEST);
+        prices.add(quotes, BorderLayout.CENTER);
+        add(prices, BorderLayout.CENTER);
+
         JButton removeButton = new JButton("Remove Selected");
         JButton refreshButton = new JButton("Refresh prices");
-        buttonPanel.add(removeButton);
-        buttonPanel.add(refreshButton);
-        buttonPanel.add(explorerButton);
-        buttonPanel.add(backButton);
-        bottomPanek.add(buttonPanel);
-        bottomPanek.add(messageLabel);
-        add(bottomPanek, BorderLayout.SOUTH);
+        AppTheme.secondaryButton(removeButton);
+        AppTheme.secondaryButton(refreshButton);
+        AppTheme.secondaryButton(backButton);
+        JPanel actions = AppTheme.panel(new FlowLayout(FlowLayout.LEADING, 6, 4));
+        actions.add(removeButton);
+        actions.add(refreshButton);
+        actions.add(backButton);
+        JPanel footer = AppTheme.panel(new BorderLayout(0, 4));
+        footer.add(actions, BorderLayout.NORTH);
+        footer.add(messageLabel, BorderLayout.SOUTH);
+        add(footer, BorderLayout.SOUTH);
 
-        //Navigation buttons
-        explorerButton.setVisible(false);
         backButton.setVisible(false);
 
         addButton.addActionListener(event -> {
@@ -109,7 +138,7 @@ public class WatchlistView extends JPanel implements PropertyChangeListener {
         removeButton.addActionListener(event -> {
             String selected = stockList.getSelectedValue();
             if(selected == null){
-                messageLabel.setText("No stock selected");
+                showSearchError("No stock selected");
             }
             else{
                 runInBackground(() -> controller.removeStock(userName, selected));
@@ -122,12 +151,14 @@ public class WatchlistView extends JPanel implements PropertyChangeListener {
 
     public void showSearchError(String message) {
         if (!disposed) {
+            messageLabel.setForeground(AppTheme.LOSS);
             messageLabel.setText(message);
         }
     }
 
     private void runInBackground(Runnable task) {
         if (!disposed) {
+            messageLabel.setForeground(AppTheme.MUTED);
             messageLabel.setText("Loading");
             ACCOUNT_TASKS.execute(username, task);
         }
@@ -145,13 +176,17 @@ public class WatchlistView extends JPanel implements PropertyChangeListener {
     public void propertyChange(PropertyChangeEvent event){
         List<String> stockWatchers = List.copyOf(viewModel.getStockWatchers());
         String changes = viewModel.getChangesText();
+        Map<String, Integer> directions = viewModel.getChangeDirections();
         String error = viewModel.getErrorMessage();
         SwingUtilities.invokeLater(() -> {
             if (disposed) {
                 return;
             }
+            changeDirections = directions;
             updateStockList(stockWatchers);
+            stockList.repaint();
             changesArea.setText(changes);
+            messageLabel.setForeground(error == null ? AppTheme.MUTED : AppTheme.LOSS);
             messageLabel.setText(error == null ? " " : error);
         });
     }
@@ -170,11 +205,6 @@ public class WatchlistView extends JPanel implements PropertyChangeListener {
                 stockList.addSelectionInterval(index, index);
             }
         }
-    }
-
-    public void setOpenStockExplorerAction(Runnable action){
-        explorerButton.addActionListener(event -> action.run());
-        explorerButton.setVisible(true);
     }
 
     public void setGoBackAction(Runnable action){

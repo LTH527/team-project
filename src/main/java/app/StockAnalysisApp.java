@@ -20,9 +20,9 @@ import use_case.stock_analysis.StockSearchInputBoundary;
 import use_case.stock_analysis.StockSearchInteractor;
 
 import view.StockAnalysisView;
+import view.theme.AppTheme;
 
 import javax.swing.JFrame;
-import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.util.concurrent.ExecutionException;
@@ -161,11 +161,7 @@ public final class StockAnalysisApp {
                 frame.setVisible(true);
 
             } catch (IllegalArgumentException e) {
-                JOptionPane.showMessageDialog(
-                        null,
-                        e.getMessage(),
-                        "Stock Analysis",
-                        JOptionPane.ERROR_MESSAGE);
+                AppTheme.showError(null, e.getMessage(), "Stock Analysis");
             }
         });
     }

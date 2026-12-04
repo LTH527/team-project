@@ -5,6 +5,7 @@ import interface_adapter.stock_analysis.StockAnalysisState;
 import interface_adapter.stock_analysis.StockAnalysisViewModel;
 import interface_adapter.stock_analysis.StockSearchController;
 import interface_adapter.stock_analysis.StockSearchViewModel;
+import view.theme.AppTheme;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -15,6 +16,7 @@ import javax.swing.JSplitPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.plaf.basic.BasicSplitPaneUI;
 import java.awt.BorderLayout;
 import java.awt.Font;
 import java.beans.PropertyChangeEvent;
@@ -49,8 +51,9 @@ public class StockAnalysisView extends JPanel
         this.controller = Objects.requireNonNull(controller);
         Objects.requireNonNull(viewModel);
 
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        setLayout(new BorderLayout(0, 10));
+        setBackground(AppTheme.BACKGROUND);
+        setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
 
         searchPanel = new StockSearchPanel(
                 searchController,
@@ -59,12 +62,15 @@ public class StockAnalysisView extends JPanel
                 this::showSearchError
         );
 
-        statusLabel = new JLabel("Enter a stock symbol.");
-        resultArea = new JTextArea();
+        statusLabel = AppTheme.label("Enter a stock symbol.", AppTheme.MUTED);
+        resultArea = new JTextArea(7, 0);
+        AppTheme.textArea(resultArea);
+        resultArea.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
         resultArea.setEditable(false);
         resultArea.setFont(
                 new Font(Font.MONOSPACED, Font.PLAIN, 14));
 
+        AppTheme.secondaryButton(retryButton);
         retryButton.setVisible(false);
         retryButton.setEnabled(false);
 
@@ -75,29 +81,38 @@ public class StockAnalysisView extends JPanel
             }
         });
 
-        JPanel statusPanel = new JPanel(
+        JPanel statusPanel = AppTheme.panel(
                 new BorderLayout(10, 0));
 
         statusPanel.add(statusLabel, BorderLayout.CENTER);
         statusPanel.add(retryButton, BorderLayout.EAST);
 
-        JPanel topPanel = new JPanel(
+        JPanel topPanel = AppTheme.panel(
                 new BorderLayout(0, 10));
 
-        topPanel.add(searchPanel, BorderLayout.NORTH);
+        topPanel.add(AppTheme.heading("Analyze a stock"), BorderLayout.NORTH);
+        topPanel.add(searchPanel, BorderLayout.CENTER);
         topPanel.add(statusPanel, BorderLayout.SOUTH);
 
         add(topPanel, BorderLayout.NORTH);
         chartPanel = new StockPriceChartPanel();
 
+        JScrollPane resultScroll = new JScrollPane(resultArea);
+        AppTheme.scroll(resultScroll);
         JSplitPane splitPane = new JSplitPane(
                 JSplitPane.VERTICAL_SPLIT,
                 chartPanel,
-                new JScrollPane(resultArea)
+                resultScroll
         );
 
+        BasicSplitPaneUI splitUI = new BasicSplitPaneUI();
+        splitPane.setUI(splitUI);
+        splitPane.setBorder(BorderFactory.createEmptyBorder());
+        splitPane.setBackground(AppTheme.BACKGROUND);
+        splitUI.getDivider().setBorder(BorderFactory.createEmptyBorder());
+        splitUI.getDivider().setBackground(AppTheme.GRID);
+        splitPane.setDividerSize(5);
         splitPane.setResizeWeight(0.65);
-        splitPane.setDividerLocation(350);
 
         add(splitPane, BorderLayout.CENTER);
 
@@ -110,6 +125,7 @@ public class StockAnalysisView extends JPanel
 
     public void setDirectoryLoading(boolean loading) {
         searchPanel.setLoading(loading);
+        statusLabel.setForeground(AppTheme.MUTED);
 
         retryButton.setVisible(false);
         retryButton.setEnabled(false);
@@ -125,6 +141,7 @@ public class StockAnalysisView extends JPanel
     public void showDirectoryError() {
         searchPanel.setLoading(true);
 
+        statusLabel.setForeground(AppTheme.LOSS);
         statusLabel.setText(
                 "Stock directory unavailable. Please try again.");
 
@@ -136,6 +153,7 @@ public class StockAnalysisView extends JPanel
     private void searchStock(String symbol) {
 
         searchPanel.setLoading(true);
+        statusLabel.setForeground(AppTheme.MUTED);
         statusLabel.setText("Loading stock data...");
 
         SwingWorker<Void, Void> worker = new SwingWorker<>() {
@@ -181,6 +199,7 @@ public class StockAnalysisView extends JPanel
 
     private void showSearchError(String message) {
 
+        statusLabel.setForeground(AppTheme.LOSS);
         statusLabel.setText(message);
         resultArea.setText("");
 
@@ -190,12 +209,11 @@ public class StockAnalysisView extends JPanel
 
     private void updateView(StockAnalysisState state) {
         if (!state.getErrorMessage().isEmpty()) {
-            statusLabel.setText(state.getErrorMessage());
-            resultArea.setText("");
-            chartPanel.setClosingPrices(Collections.emptyNavigableMap());
+            showSearchError(state.getErrorMessage());
             return;
         }
 
+        statusLabel.setForeground(AppTheme.MUTED);
         if (state.getClosingPrices().isEmpty()) {
             statusLabel.setText("No stock data available.");
             resultArea.setText("");

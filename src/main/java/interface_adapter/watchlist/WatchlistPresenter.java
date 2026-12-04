@@ -3,7 +3,9 @@ package interface_adapter.watchlist;
 import use_case.watchlist.WatchListOutputdata;
 import use_case.watchlist.WatchlistOutputBoundary;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class WatchlistPresenter implements WatchlistOutputBoundary {
 
@@ -18,13 +20,18 @@ public class WatchlistPresenter implements WatchlistOutputBoundary {
         viewModel.setStockWatchers(outputdata.getStockWatchers());
         viewModel.setErrorMessage(null);
 
+        Map<String, Integer> directions;
         if(!outputdata.getChanges().isEmpty()){
-            viewModel.setChangesText(formatChanges(outputdata));
+            directions = new HashMap<>();
+            viewModel.setChangesText(formatChanges(outputdata, directions));
         }
         else{
+            directions = new HashMap<>(viewModel.getChangeDirections());
+            directions.keySet().retainAll(outputdata.getStockWatchers());
             viewModel.setChangesText(retainLines(viewModel.getChangesText(), outputdata.getStockWatchers()));
         }
 
+        viewModel.setChangeDirections(directions);
         viewModel.firePropertyChanged();
     }
 
@@ -34,7 +41,7 @@ public class WatchlistPresenter implements WatchlistOutputBoundary {
         viewModel.firePropertyChanged();
     }
 
-    private String formatChanges(WatchListOutputdata outputData){
+    private String formatChanges(WatchListOutputdata outputData, Map<String, Integer> directions) {
         StringBuilder message = new StringBuilder();
 
         for(WatchListOutputdata.Change change : outputData.getChanges()){
@@ -42,6 +49,7 @@ public class WatchlistPresenter implements WatchlistOutputBoundary {
                 message.append(change.getStockWatcher()).append(": ").append(change.getErrorMessage());
             }
             else{
+                directions.put(change.getStockWatcher(), (int) Math.signum(change.getPercentChange()));
                 message.append(String.format("%s: %.2f (%+.2f%%)",change.getStockWatcher(),
                         change.getLatestPrice(),change.getPercentChange()));
             }

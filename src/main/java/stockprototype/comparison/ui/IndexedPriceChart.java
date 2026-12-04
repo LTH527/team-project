@@ -1,5 +1,7 @@
 package stockprototype.comparison.ui;
 
+import view.theme.AppTheme;
+
 import stockprototype.StockTrade;
 import stockprototype.comparison.ComparisonResult;
 
@@ -42,8 +44,8 @@ final class IndexedPriceChart extends JPanel {
 
     IndexedPriceChart() {
         setOpaque(true);
-        setBackground(ComparisonTheme.BACKGROUND);
-        setForeground(ComparisonTheme.TEXT);
+        setBackground(AppTheme.BACKGROUND);
+        setForeground(AppTheme.TEXT);
         setPreferredSize(new Dimension(580, 270));
         getAccessibleContext().setAccessibleName("Indexed stock performance");
     }
@@ -123,7 +125,7 @@ final class IndexedPriceChart extends JPanel {
             legendY += line + 2;
         }
         drawLegend(g, secondLegend, secondX, legendY, dashed(0));
-        g.setColor(ComparisonTheme.MUTED);
+        g.setColor(AppTheme.MUTED);
         g.drawString("First close = 100. Green above 100, red below.", 12, legendY + line + 4);
 
         BigDecimal min = HUNDRED;
@@ -163,17 +165,17 @@ final class IndexedPriceChart extends JPanel {
         for (int i = 0; i < ticks.length; i++) {
             int y = bottom - Math.round((bottom - top) * i / 4f);
             if (Math.abs(y - baselineTick) >= line) {
-                g.setColor(ComparisonTheme.GRID);
+                g.setColor(AppTheme.GRID);
                 g.drawLine(left, y, right, y);
-                g.setColor(ComparisonTheme.MUTED);
+                g.setColor(AppTheme.MUTED);
                 g.drawString(ticks[i], left - font.stringWidth(ticks[i]) - 6, y + font.getAscent() / 2);
             }
         }
-        g.setColor(ComparisonTheme.MUTED);
+        g.setColor(AppTheme.MUTED);
         g.draw(new Line2D.Double(left, baseline, right, baseline));
-        g.setColor(ComparisonTheme.TEXT);
+        g.setColor(AppTheme.TEXT);
         g.drawString("100", left - font.stringWidth("100") - 6, baselineTick + font.getAscent() / 2);
-        g.setColor(ComparisonTheme.MUTED);
+        g.setColor(AppTheme.MUTED);
         LocalDate start = result.days.get(0).date;
         int dateY = bottom + line + 2;
         int endLabelX = right - font.stringWidth(endLabel);
@@ -218,7 +220,7 @@ final class IndexedPriceChart extends JPanel {
                 lastY = y;
             }
             if (liveIndex != null) {
-                g.setColor(ComparisonTheme.changeColor(liveIndex.compareTo(HUNDRED)));
+                g.setColor(AppTheme.changeColor(liveIndex.compareTo(HUNDRED)));
                 int markerY = (int) Math.round(lastY);
                 if (useDashes) {
                     g.setStroke(new BasicStroke(2f));
@@ -234,11 +236,11 @@ final class IndexedPriceChart extends JPanel {
                                     double baseline, boolean useDashes, double length) {
         double middle = (y1 + y2) / 2;
         if (middle < baseline) {
-            g.setColor(ComparisonTheme.GAIN);
+            g.setColor(AppTheme.GAIN);
         } else if (middle > baseline) {
-            g.setColor(ComparisonTheme.LOSS);
+            g.setColor(AppTheme.LOSS);
         } else {
-            g.setColor(ComparisonTheme.TEXT);
+            g.setColor(AppTheme.TEXT);
         }
         g.setStroke(useDashes ? dashed(length) : SOLID);
         g.draw(new Line2D.Double(x1, y1, x2, y2));
@@ -262,7 +264,7 @@ final class IndexedPriceChart extends JPanel {
     }
 
     private void drawLegend(Graphics2D g, String label, int x, int y, BasicStroke stroke) {
-        g.setColor(ComparisonTheme.TEXT);
+        g.setColor(AppTheme.TEXT);
         g.setStroke(stroke);
         g.drawLine(x, y - 4, x + 22, y - 4);
         g.setColor(getForeground());
