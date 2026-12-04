@@ -20,20 +20,25 @@ import java.awt.Container;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WatchlistNavigationTest {
     private final CountDownLatch loadStarted = new CountDownLatch(1);
     private final CountDownLatch finishLoad = new CountDownLatch(1);
     private final AtomicBoolean firstLoad = new AtomicBoolean(true);
+    private final CompletableFuture<BiConsumer<String, BigDecimal>> ibmPriceListener = new CompletableFuture<>();
     private volatile List<String> stored = List.of("IBM");
     private WatchlistView first;
     private final WatchListDataAccessInterface account = new WatchListDataAccessInterface() {
@@ -81,9 +86,57 @@ class WatchlistNavigationTest {
 
         assertEquals(List.of("IBM", "AAPL"), reopenedList.get(5, TimeUnit.SECONDS));
         assertEquals(List.of("IBM", "AAPL"), stored);
-        SwingUtilities.invokeAndWait(() -> assertEquals(0,
-                descendants(first).filter(JList.class::isInstance).map(JList.class::cast)
-                        .findFirst().orElseThrow().getModel().getSize()));
+        SwingUtilities.invokeAndWait(() -> assertEquals(0, stockList(first).getModel().getSize()));
+    }
+
+    @Test
+    void selectedTickerSurvivesPriceUpdatesAndCanBeRemoved() throws Exception {
+        stored = List.of("IBM", "TSLA");
+        WatchListViewModel model = new WatchListViewModel();
+        BlockingQueue<String> updates = new LinkedBlockingQueue<>();
+        SwingUtilities.invokeAndWait(() -> {
+            first = open(model);
+            model.addPropertyChangeListener(event -> updates.add(model.getChangesText()));
+        });
+        finishLoad.countDown();
+        try {
+            assertNextPrice(updates, "IBM", 1.0);
+            SwingUtilities.invokeAndWait(() -> stockList(first).setSelectedValue("IBM", false));
+            ibmPriceListener.get(5, TimeUnit.SECONDS).accept("IBM", BigDecimal.TEN);
+            assertNextPrice(updates, "IBM", 10.0);
+            SwingUtilities.invokeAndWait(() -> {
+                assertEquals("IBM", stockList(first).getSelectedValue());
+                // A refresh can also return the stored symbols in a different order.
+                stored = List.of("TSLA", "IBM");
+                click(first, "Refresh prices");
+            });
+            assertNextPrice(updates, "TSLA", 1.0);
+            SwingUtilities.invokeAndWait(() -> {
+                assertEquals(1, stockList(first).getSelectedIndex());
+                assertEquals("IBM", stockList(first).getSelectedValue());
+                click(first, "Remove Selected");
+            });
+            assertNextPrice(updates, "TSLA", 1.0);
+            assertEquals(List.of("TSLA"), stored);
+            SwingUtilities.invokeAndWait(() -> {
+                assertEquals(1, stockList(first).getModel().getSize());
+                assertNull(stockList(first).getSelectedValue());
+            });
+        } finally {
+            SwingUtilities.invokeAndWait(first::dispose);
+        }
+    }
+
+    private static void assertNextPrice(BlockingQueue<String> updates, String symbol, double price)
+            throws InterruptedException {
+        String text = updates.poll(5, TimeUnit.SECONDS);
+        assertNotNull(text, "Timed out waiting for a Watchlist update");
+        assertTrue(text.startsWith(String.format("%s: %.2f ", symbol, price)), text);
+    }
+
+    private static JList<?> stockList(WatchlistView view) {
+        return descendants(view).filter(JList.class::isInstance).map(JList.class::cast)
+                .findFirst().orElseThrow();
     }
 
     private WatchlistView open(WatchListViewModel model) {
@@ -98,6 +151,9 @@ class WatchlistNavigationTest {
                     public Subscription subscribe(
                             String ticker,
                             BiConsumer<String, BigDecimal> listener) {
+                        if ("IBM".equals(ticker)) {
+                            ibmPriceListener.complete(listener);
+                        }
                         return () -> { };
                     }
 
@@ -114,7 +170,7 @@ class WatchlistNavigationTest {
         WatchListInteractor interactor =
                 new WatchListInteractor(
                         account,
-                        (stock, days) -> List.of(),
+                        (stock, days) -> List.of(1.0),
                         livePriceDataAccess,
                         new WatchlistPresenter(model));
 
