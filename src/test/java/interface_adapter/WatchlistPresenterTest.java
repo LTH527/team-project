@@ -8,11 +8,12 @@ import use_case.watchlist.WatchListOutputdata;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-public class WatchlistPresenterTEst {
+public class WatchlistPresenterTest {
     private WatchListViewModel viewModel;
     private WatchlistPresenter presenter;
 
@@ -35,6 +36,7 @@ public class WatchlistPresenterTEst {
 
         assertEquals("IBM: 110.00 (+10.00%)\nAAPL: no data\n", viewModel.getChangesText());
         assertEquals(List.of("IBM", "AAPL"), viewModel.getStockWatchers());
+        assertEquals(Map.of("IBM", 1), viewModel.getChangeDirections());
         assertNull(viewModel.getErrorMessage());
     }
 
@@ -44,6 +46,7 @@ public class WatchlistPresenterTEst {
 
         presenter.prepareSuccessView(new WatchListOutputdata(List.of("AAPL"), new ArrayList<>()));
         assertEquals("AAPL: no data\n", viewModel.getChangesText());
+        assertEquals(Map.of(), viewModel.getChangeDirections());
     }
 
     @Test
@@ -52,6 +55,7 @@ public class WatchlistPresenterTEst {
 
         presenter.prepareSuccessView(new WatchListOutputdata(List.of("IBM", "AAPL", "MSFT"), new ArrayList<>()));
         assertEquals("IBM: 110.00 (+10.00%)\nAAPL: no data\n", viewModel.getChangesText());
+        assertEquals(Map.of("IBM", 1), viewModel.getChangeDirections());
     }
 
     @Test
@@ -70,6 +74,7 @@ public class WatchlistPresenterTEst {
         changes.add(WatchListOutputdata.Change.success("IBM", 99.0, -1.0));
         presenter.prepareSuccessView(new WatchListOutputdata(List.of("IBM"), changes));
         assertEquals("IBM: 99.00 (-1.00%)\n", viewModel.getChangesText());
+        assertEquals(Map.of("IBM", -1), viewModel.getChangeDirections());
     }
 
     @Test

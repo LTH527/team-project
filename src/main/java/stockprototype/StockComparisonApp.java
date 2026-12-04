@@ -1,9 +1,9 @@
 package stockprototype;
 
 import javax.swing.JFrame;
-import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
+import view.theme.AppTheme;
 import stockprototype.comparison.ComparisonInteractor;
 import stockprototype.comparison.ui.ComparisonPanel;
 
@@ -27,8 +27,7 @@ public final class StockComparisonApp {
                 frame.setLocationByPlatform(true);
                 frame.setVisible(true);
             } catch (IllegalArgumentException exception) {
-                JOptionPane.showMessageDialog(null, exception.getMessage(),
-                        "Stock comparison", JOptionPane.ERROR_MESSAGE);
+                AppTheme.showError(null, exception.getMessage(), "Stock comparison");
             }
         });
     }

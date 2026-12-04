@@ -1,5 +1,7 @@
 package stockprototype.comparison.ui;
 
+import view.theme.AppTheme;
+
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Rectangle;
@@ -33,7 +35,7 @@ final class TickerField extends JTextField {
     private final JPopupMenu popup = new JPopupMenu();
     private final JList<StockListing> matches = new JList<>();
     private final JScrollPane scroll = new JScrollPane(matches);
-    private final JLabel note = ComparisonTheme.label("", ComparisonTheme.MUTED);
+    private final JLabel note = AppTheme.label("", AppTheme.MUTED);
     private TickerSearch search;
     private boolean failed;
     private boolean choosing;
@@ -45,15 +47,12 @@ final class TickerField extends JTextField {
         setToolTipText("Search by stock symbol or company name");
         getAccessibleContext().setAccessibleDescription(getToolTipText());
         popup.setFocusable(false);
-        popup.setBorder(BorderFactory.createLineBorder(ComparisonTheme.GRID));
-        popup.setBackground(ComparisonTheme.SURFACE);
+        popup.setBorder(BorderFactory.createLineBorder(AppTheme.GRID));
+        popup.setBackground(AppTheme.SURFACE);
         note.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
         matches.setFocusable(false);
         matches.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        matches.setBackground(ComparisonTheme.SURFACE);
-        matches.setForeground(ComparisonTheme.TEXT);
-        matches.setSelectionBackground(ComparisonTheme.GRID);
-        matches.setSelectionForeground(ComparisonTheme.TEXT);
+        AppTheme.list(matches);
         matches.setFixedCellWidth(360);
         matches.setFixedCellHeight(getFontMetrics(getFont()).getHeight() + 6);
         matches.getAccessibleContext().setAccessibleName("Stock symbol suggestions");
@@ -66,11 +65,11 @@ final class TickerField extends JTextField {
                 return super.getListCellRendererComponent(list, label, row, selected, focused);
             }
         });
+        AppTheme.scroll(scroll);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.setFocusable(false);
         scroll.getVerticalScrollBar().setFocusable(false);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.getViewport().setBackground(ComparisonTheme.SURFACE);
 
         addMouseListener(new MouseAdapter() {
             @Override

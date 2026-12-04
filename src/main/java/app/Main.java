@@ -11,14 +11,16 @@ import stockprototype.StockComparisonApp;
 import stockprototype.AlpacaClient;
 import view.WatchlistView;
 import view.PortfolioView;
+import view.theme.AppTheme;
 
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 
 public class Main {
@@ -48,7 +50,7 @@ public class Main {
                     new JFrame("Stock Analysis Platform");
 
             // Use CardLayout to switch between views
-            JPanel mainPanel = new JPanel(new CardLayout());
+            JPanel mainPanel = AppTheme.panel(new CardLayout());
 
             mainPanel.add(signupView, "signup");
             mainPanel.add(loginView, "login");
@@ -61,15 +63,12 @@ public class Main {
             JButton signupButton = new JButton("Sign Up");
             JButton loginButton = new JButton("Log In");
 
-            signupButton.addActionListener(e ->
-                    cardLayout.show(mainPanel, "signup"));
-
-            loginButton.addActionListener(e ->
-                    cardLayout.show(mainPanel, "login"));
-
-            JPanel navigationPanel = new JPanel();
-            navigationPanel.add(signupButton);
-            navigationPanel.add(loginButton);
+            JPanel navigationPanel = navigationBar(signupButton, loginButton);
+            Runnable showSignup = () -> showAccountForm(mainPanel, cardLayout, "signup", signupButton, loginButton);
+            Runnable showLogin = () -> showAccountForm(mainPanel, cardLayout, "login", loginButton, signupButton);
+            signupButton.addActionListener(e -> showSignup.run());
+            loginButton.addActionListener(e -> showLogin.run());
+            showSignup.run();
 
             // Navigate to main menu after successful login
             loginView.setLoginSuccessAction(username -> {
@@ -84,7 +83,7 @@ public class Main {
                 loginView.resetLoginForm();
                 navigationPanel.setVisible(true);
                 frame.setSize(500, 400);
-                cardLayout.show(mainPanel, "login");
+                showLogin.run();
             });
 
             // Open the single stock analysis screen
@@ -93,33 +92,11 @@ public class Main {
                     JPanel stockAnalysisView =
                             StockAnalysisApp.createStockAnalysisView();
 
-                    JPanel stockPage = new JPanel(new BorderLayout());
-
-                    JButton backButton = new JButton("Back to Main Menu");
-
-                    backButton.addActionListener(e -> {
-                        cardLayout.show(mainPanel, "mainMenu");
-                        mainPanel.remove(stockPage);
-                        frame.setSize(500, 400);
-                    });
-
-                    JPanel topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-                    topPanel.add(backButton);
-
-                    stockPage.add(topPanel, BorderLayout.NORTH);
-                    stockPage.add(stockAnalysisView, BorderLayout.CENTER);
-
-                    mainPanel.add(stockPage, "stockAnalysis");
-
-                    frame.setSize(900, 650);
-                    cardLayout.show(mainPanel, "stockAnalysis");
+                    openFeature(frame, mainPanel, "stockAnalysis", stockAnalysisView,
+                            new Dimension(900, 650), null);
 
                 } catch (IllegalArgumentException e) {
-                    JOptionPane.showMessageDialog(
-                            frame,
-                            e.getMessage(),
-                            "Stock Analysis",
-                            JOptionPane.ERROR_MESSAGE);
+                    AppTheme.showError(frame, e.getMessage(), "Stock Analysis");
                 }
             });
 
@@ -129,37 +106,11 @@ public class Main {
                     JPanel comparisonView =
                             StockComparisonApp.createPanel(args);
 
-                    JPanel comparisonPage =
-                            new JPanel(new BorderLayout());
-
-                    JButton backButton =
-                            new JButton("Back to Main Menu");
-
-                    backButton.addActionListener(e -> {
-                        cardLayout.show(mainPanel, "mainMenu");
-                        mainPanel.remove(comparisonPage);
-                        frame.setSize(500, 400);
-                    });
-
-                    JPanel topPanel =
-                            new JPanel(new FlowLayout(FlowLayout.LEFT));
-
-                    topPanel.add(backButton);
-
-                    comparisonPage.add(topPanel, BorderLayout.NORTH);
-                    comparisonPage.add(comparisonView, BorderLayout.CENTER);
-
-                    mainPanel.add(comparisonPage, "comparison");
-
-                    frame.setSize(1100, 750);
-                    cardLayout.show(mainPanel, "comparison");
+                    openFeature(frame, mainPanel, "comparison", comparisonView,
+                            new Dimension(1100, 750), null);
 
                 } catch (Exception e) {
-                    JOptionPane.showMessageDialog(
-                            frame,
-                            e.getMessage(),
-                            "Stock Comparison",
-                            JOptionPane.ERROR_MESSAGE);
+                    AppTheme.showError(frame, e.getMessage(), "Stock Comparison");
                 }
             });
 
@@ -175,24 +126,11 @@ public class Main {
                                     new AccountWatchListDataAccessObject()
                             );
 
-                    watchlistView.setGoBackAction(() -> {
-                        watchlistView.dispose();
-                        cardLayout.show(mainPanel, "mainMenu");
-                        mainPanel.remove(watchlistView);
-                        frame.setSize(500, 400);
-                    });
-
-                    mainPanel.add(watchlistView, "watchlist");
-
-                    frame.setSize(900, 600);
-                    cardLayout.show(mainPanel, "watchlist");
+                    openFeature(frame, mainPanel, "watchlist", watchlistView,
+                            new Dimension(900, 600), watchlistView::dispose);
 
                 } catch (Exception e) {
-                    JOptionPane.showMessageDialog(
-                            frame,
-                            e.getMessage(),
-                            "Watchlist",
-                            JOptionPane.ERROR_MESSAGE);
+                    AppTheme.showError(frame, e.getMessage(), "Watchlist");
                 }
             });
 
@@ -204,44 +142,16 @@ public class Main {
                     PortfolioView portfolioView =
                             PortfolioAppBuilder.createPortfolioView(username);
 
-                    JPanel portfolioPage =
-                            new JPanel(new BorderLayout());
-
-                    JButton backButton =
-                            new JButton("Back to Main Menu");
-
-                    backButton.addActionListener(event -> {
-                        portfolioView.dispose();
-                        cardLayout.show(mainPanel, "mainMenu");
-                        mainPanel.remove(portfolioPage);
-                        frame.setSize(500, 400);
-                    });
-
-                    JPanel topPanel =
-                            new JPanel(new FlowLayout(FlowLayout.LEFT));
-
-                    topPanel.add(backButton);
-
-                    portfolioPage.add(topPanel, BorderLayout.NORTH);
-                    portfolioPage.add(portfolioView, BorderLayout.CENTER);
-
-                    mainPanel.add(portfolioPage, "portfolio");
-
-                    frame.setSize(1100, 750);
-                    cardLayout.show(mainPanel, "portfolio");
+                    openFeature(frame, mainPanel, "portfolio", portfolioView,
+                            new Dimension(1100, 750), portfolioView::dispose);
 
                 } catch (Exception e) {
-                    JOptionPane.showMessageDialog(
-                            frame,
-                            e.getMessage(),
-                            "Investment Portfolio",
-                            JOptionPane.ERROR_MESSAGE);
+                    AppTheme.showError(frame, e.getMessage(), "Investment Portfolio");
                 }
             });
 
             // Combine navigation and views
-            JPanel contentPanel = new JPanel(
-                    new BorderLayout());
+            JPanel contentPanel = AppTheme.panel(new BorderLayout());
 
             contentPanel.add(
                     navigationPanel, BorderLayout.NORTH);
@@ -258,5 +168,48 @@ public class Main {
             frame.setLocationRelativeTo(null);
             frame.setVisible(true);
         });
+    }
+
+    private static void openFeature(JFrame frame, JPanel pages, String name, JPanel view,
+                                    Dimension size, Runnable onLeave) {
+        CardLayout cards = (CardLayout) pages.getLayout();
+        JPanel page = AppTheme.panel(new BorderLayout());
+        JButton back = new JButton("Back to Main Menu");
+        back.addActionListener(event -> {
+            if (onLeave != null) {
+                onLeave.run();
+            }
+            cards.show(pages, "mainMenu");
+            pages.remove(page);
+            frame.setSize(500, 400);
+        });
+        page.add(navigationBar(back), BorderLayout.NORTH);
+        page.add(view, BorderLayout.CENTER);
+        pages.add(page, name);
+        frame.setSize(size);
+        cards.show(pages, name);
+    }
+
+    private static void showAccountForm(JPanel pages, CardLayout cards, String page,
+                                        JButton active, JButton other) {
+        active.setSelected(true);
+        active.setBackground(AppTheme.TEXT);
+        active.setForeground(AppTheme.BACKGROUND);
+        other.setSelected(false);
+        other.setBackground(AppTheme.SURFACE);
+        other.setForeground(AppTheme.TEXT);
+        cards.show(pages, page);
+    }
+
+    private static JPanel navigationBar(JButton... buttons) {
+        JPanel bar = AppTheme.panel(new FlowLayout(FlowLayout.LEADING, 8, 0));
+        bar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.GRID),
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+        for (JButton button : buttons) {
+            AppTheme.secondaryButton(button);
+            bar.add(button);
+        }
+        return bar;
     }
 }

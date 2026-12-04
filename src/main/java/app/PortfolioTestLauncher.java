@@ -1,9 +1,9 @@
 package app;
 
 import view.PortfolioView;
+import view.theme.AppTheme;
 
 import javax.swing.JFrame;
-import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -35,11 +35,7 @@ public final class PortfolioTestLauncher {
                 frame.setVisible(true);
 
             } catch (SQLException | IllegalArgumentException exception) {
-                JOptionPane.showMessageDialog(
-                        null,
-                        exception.getMessage(),
-                        "Portfolio Launch Error",
-                        JOptionPane.ERROR_MESSAGE);
+                AppTheme.showError(null, exception.getMessage(), "Portfolio Launch Error");
             }
         });
     }

@@ -4,31 +4,35 @@ import interface_adapter.portfolio.PortfolioController;
 import presentation.portfolio.PortfolioViewModel;
 import use_case.portfolio.HoldingOutputData;
 import use_case.portfolio.TransactionOutputData;
+import view.theme.AppTheme;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.GridLayout;
 import java.beans.PropertyChangeListener;
 import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Swing view for the simulated investment portfolio.
  */
 public final class PortfolioView extends JPanel {
+
+    private static final Logger LOGGER = Logger.getLogger(PortfolioView.class.getName());
 
     private final PortfolioController controller;
     private final PortfolioViewModel viewModel;
@@ -38,10 +42,10 @@ public final class PortfolioView extends JPanel {
             event -> SwingUtilities.invokeLater(this::updateDisplay);
     private boolean disposed;
 
-    private final JLabel cashLabel = new JLabel();
-    private final JLabel valueLabel = new JLabel();
-    private final JLabel profitLossLabel = new JLabel();
-    private final JLabel messageLabel = new JLabel(" ");
+    private final JLabel cashLabel = AppTheme.label("—", AppTheme.TEXT);
+    private final JLabel valueLabel = AppTheme.label("—", AppTheme.TEXT);
+    private final JLabel profitLossLabel = AppTheme.label("—", AppTheme.TEXT);
+    private final JLabel messageLabel = AppTheme.label(" ", AppTheme.MUTED);
 
     private final JButton buyButton = new JButton("Buy");
     private final JButton sellButton = new JButton("Sell");
@@ -77,17 +81,6 @@ public final class PortfolioView extends JPanel {
             PortfolioController controller,
             PortfolioViewModel viewModel,
             String username,
-            StockSearchPanel buySearchPanel,
-            StockSearchPanel sellSearchPanel) {
-
-        this(controller, viewModel, username, () -> {},
-                buySearchPanel, sellSearchPanel);
-    }
-
-    public PortfolioView(
-            PortfolioController controller,
-            PortfolioViewModel viewModel,
-            String username,
             Runnable closePriceFeed,
             StockSearchPanel buySearchPanel,
             StockSearchPanel sellSearchPanel) {
@@ -101,7 +94,14 @@ public final class PortfolioView extends JPanel {
         this.username = Objects.requireNonNull(username);
 
         setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+        setBackground(AppTheme.BACKGROUND);
+        setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
+
+        AppTheme.button(buyButton);
+        AppTheme.button(sellButton);
+        AppTheme.secondaryButton(refreshButton);
+        AppTheme.field(buyQuantityField);
+        AppTheme.field(sellQuantityField);
 
         add(createSummaryPanel(), BorderLayout.NORTH);
         add(createMainPanel(), BorderLayout.CENTER);
@@ -122,100 +122,88 @@ public final class PortfolioView extends JPanel {
     }
 
     private JPanel createSummaryPanel() {
-        JPanel panel = new JPanel(new GridLayout(1, 3, 10, 10));
+        JPanel summary = AppTheme.panel(new GridLayout(1, 3, 10, 0));
+        summary.add(createSummaryCard("Available Cash", cashLabel));
+        summary.add(createSummaryCard("Portfolio Value", valueLabel));
+        summary.add(createSummaryCard("Profit / Loss", profitLossLabel));
 
-        cashLabel.setHorizontalAlignment(SwingConstants.CENTER);
-        valueLabel.setHorizontalAlignment(SwingConstants.CENTER);
-        profitLossLabel.setHorizontalAlignment(SwingConstants.CENTER);
-
-        panel.add(createSummaryCard("Available Cash", cashLabel));
-        panel.add(createSummaryCard("Portfolio Value", valueLabel));
-        panel.add(createSummaryCard("Profit / Loss", profitLossLabel));
-
-        return panel;
+        JPanel header = AppTheme.panel(new BorderLayout(0, 8));
+        header.add(AppTheme.heading("Investment Portfolio"), BorderLayout.NORTH);
+        header.add(summary, BorderLayout.CENTER);
+        return header;
     }
 
-    private JPanel createSummaryCard(String title, JLabel valueLabel) {
-        JPanel panel = new JPanel(new GridLayout(2, 1, 5, 5));
-        panel.setBorder(BorderFactory.createTitledBorder(title));
-        panel.add(valueLabel);
-        return panel;
+    private JPanel createSummaryCard(String title, JLabel value) {
+        JPanel card = AppTheme.panel(new BorderLayout());
+        card.setBackground(AppTheme.SURFACE);
+        card.setBorder(AppTheme.section(title));
+        value.setFont(value.getFont().deriveFont(Font.BOLD, 20f));
+        value.setBorder(BorderFactory.createEmptyBorder(0, 8, 5, 8));
+        value.getAccessibleContext().setAccessibleName(title);
+        card.add(value, BorderLayout.CENTER);
+        return card;
     }
 
     private JPanel createMainPanel() {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        JPanel trades = AppTheme.panel(new GridLayout(1, 2, 10, 0));
+        trades.add(createTradePanel("Buy Stocks", buyTickerField, buyQuantityField, buyButton));
+        trades.add(createTradePanel("Sell Stocks", sellTickerField, sellQuantityField, sellButton));
+        buyButton.addActionListener(event -> handleBuy());
+        sellButton.addActionListener(event -> handleSell());
 
-        JPanel tradePanel = createTradePanel();
+        JPanel tables = AppTheme.panel(new GridLayout(2, 1, 0, 8));
+        tables.add(createTablePanel("Holdings", holdingsTable));
+        tables.add(createTablePanel("Transaction History", transactionsTable));
 
-        JPanel tablePanel = new JPanel(new GridLayout(2, 1, 10, 10));
-        tablePanel.add(createTablePanel("Holdings", holdingsTable));
-        tablePanel.add(createTablePanel("Transaction History", transactionsTable));
+        JPanel main = AppTheme.panel(new BorderLayout(0, 8));
+        main.add(trades, BorderLayout.NORTH);
+        main.add(tables, BorderLayout.CENTER);
+        return main;
+    }
 
-        panel.add(tradePanel, BorderLayout.NORTH);
-        panel.add(tablePanel, BorderLayout.CENTER);
-
+    private JPanel createTradePanel(String title, StockSearchPanel ticker, JTextField quantity, JButton submit) {
+        JPanel fields = AppTheme.panel(new BorderLayout(8, 0));
+        fields.add(labeledField("Ticker", ticker), BorderLayout.CENTER);
+        fields.add(labeledField("Quantity", quantity), BorderLayout.EAST);
+        JPanel action = AppTheme.panel(new BorderLayout());
+        action.add(submit, BorderLayout.SOUTH);
+        JPanel panel = AppTheme.panel(new BorderLayout(10, 0));
+        panel.setBorder(AppTheme.section(title));
+        panel.add(fields, BorderLayout.CENTER);
+        panel.add(action, BorderLayout.EAST);
         return panel;
     }
 
-    private JPanel createTradePanel() {
-        JPanel panel = new JPanel(new GridLayout(1, 2, 10, 10));
-
-        panel.add(createBuyPanel());
-        panel.add(createSellPanel());
-
-        return panel;
-    }
-
-    private JPanel createBuyPanel() {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        panel.setBorder(BorderFactory.createTitledBorder("Buy Stocks"));
-
-        panel.add(new JLabel("Ticker:"));
-        panel.add(buyTickerField);
-        panel.add(new JLabel("Quantity:"));
-        panel.add(buyQuantityField);
-        panel.add(buyButton);
-
-        buyButton.addActionListener(e -> handleBuy());
-
-        return panel;
-    }
-
-    private JPanel createSellPanel() {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        panel.setBorder(BorderFactory.createTitledBorder("Sell Stocks"));
-
-        panel.add(new JLabel("Ticker:"));
-        panel.add(sellTickerField);
-        panel.add(new JLabel("Quantity:"));
-        panel.add(sellQuantityField);
-        panel.add(sellButton);
-
-        sellButton.addActionListener(e -> handleSell());
-
+    private JPanel labeledField(String text, JComponent input) {
+        JLabel label = AppTheme.label(text, AppTheme.MUTED);
+        label.setLabelFor(input);
+        JPanel panel = AppTheme.panel(new BorderLayout(0, 4));
+        panel.add(label, BorderLayout.NORTH);
+        panel.add(input, BorderLayout.CENTER);
         return panel;
     }
 
     private JPanel createTablePanel(String title, JTable table) {
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(title));
-
-        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        JPanel panel = AppTheme.panel(new BorderLayout());
+        panel.setBorder(AppTheme.section(title));
+        table.getAccessibleContext().setAccessibleName(title);
+        JScrollPane scroll = new JScrollPane(table);
+        AppTheme.scroll(scroll);
+        panel.add(scroll, BorderLayout.CENTER);
         return panel;
     }
 
     private JPanel createMessagePanel() {
-        JPanel panel = new JPanel(new BorderLayout());
-
-        refreshButton.addActionListener(e -> refreshPortfolio());
-
+        JPanel panel = AppTheme.panel(new BorderLayout(8, 0));
+        refreshButton.addActionListener(event -> refreshPortfolio());
         panel.add(messageLabel, BorderLayout.CENTER);
         panel.add(refreshButton, BorderLayout.EAST);
-
         return panel;
     }
 
     private void configureTables() {
+        AppTheme.table(holdingsTable);
+        AppTheme.table(transactionsTable);
         holdingsTable.setFillsViewportHeight(true);
         transactionsTable.setFillsViewportHeight(true);
 
@@ -275,7 +263,7 @@ public final class PortfolioView extends JPanel {
         }
 
         setOperationInProgress(true);
-        showMessage("Processing trade...", true);
+        showProgress("Processing trade...");
 
         SwingWorker<Void, Void> worker = new SwingWorker<>() {
 
@@ -316,7 +304,7 @@ public final class PortfolioView extends JPanel {
                     Thread.currentThread().interrupt();
                     showMessage("Trade processing was interrupted.", false);
                 } catch (java.util.concurrent.ExecutionException ex) {
-                    ex.getCause().printStackTrace();
+                    LOGGER.log(Level.WARNING, "Portfolio trade processing failed", ex.getCause());
                     showMessage("Unable to complete the trade.", false);
                 }
             }
@@ -331,7 +319,7 @@ public final class PortfolioView extends JPanel {
         }
 
         setOperationInProgress(true);
-        showMessage("Refreshing portfolio...", true);
+        showProgress("Refreshing portfolio...");
 
         SwingWorker<Void, Void> worker = new SwingWorker<>() {
 
@@ -357,7 +345,7 @@ public final class PortfolioView extends JPanel {
                     Thread.currentThread().interrupt();
                     showMessage("Portfolio refresh was interrupted.", false);
                 } catch (java.util.concurrent.ExecutionException ex) {
-                    ex.getCause().printStackTrace();
+                    LOGGER.log(Level.WARNING, "Portfolio refresh failed", ex.getCause());
                     showMessage("Unable to load portfolio.", false);
                 }
             }
@@ -383,7 +371,9 @@ public final class PortfolioView extends JPanel {
         }
         cashLabel.setText(formatMoney(viewModel.getAvailableCash()));
         valueLabel.setText(formatMoney(viewModel.getPortfolioValue()));
-        profitLossLabel.setText(formatMoney(viewModel.getProfitLoss()));
+        BigDecimal profitLoss = viewModel.getProfitLoss();
+        profitLossLabel.setText(formatMoney(profitLoss));
+        profitLossLabel.setForeground(AppTheme.changeColor(profitLoss.signum()));
 
         holdingsModel.setRowCount(0);
 
@@ -427,9 +417,14 @@ public final class PortfolioView extends JPanel {
         return String.format("$%.2f", amount);
     }
 
+    private void showProgress(String message) {
+        messageLabel.setText(message);
+        messageLabel.setForeground(AppTheme.MUTED);
+    }
+
     private void showMessage(String message, boolean success) {
         messageLabel.setText(message == null ? "" : message);
-        messageLabel.setForeground(success ? new Color(0, 128, 0) : Color.RED);
+        messageLabel.setForeground(success ? AppTheme.GAIN : AppTheme.LOSS);
     }
 
     public void showSearchError(String message) {

@@ -3,21 +3,18 @@ package view;
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupState;
 import interface_adapter.signup.SignupViewModel;
+import view.theme.AppTheme;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
-import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.concurrent.ExecutionException;
 
-public class SignupView extends JPanel
+public class SignupView extends AccountFormPanel
         implements PropertyChangeListener {
 
     private final SignupController signupController;
@@ -27,44 +24,23 @@ public class SignupView extends JPanel
     private final JPasswordField repeatPasswordField =
             new JPasswordField(15);
 
-    private final JLabel errorLabel = new JLabel("");
+    private final JLabel errorLabel = AppTheme.label("", AppTheme.LOSS);
     private final JButton signupButton = new JButton("Sign Up");
 
     public SignupView(SignupController signupController,
                       SignupViewModel signupViewModel) {
 
+        super("Sign Up");
         this.signupController = signupController;
 
         signupViewModel.addPropertyChangeListener(this);
 
-        setLayout(new GridBagLayout());
-        GridBagConstraints cell = new GridBagConstraints();
-        cell.gridy = 0;
-        cell.fill = GridBagConstraints.HORIZONTAL;
-        cell.insets = new Insets(4, 8, 4, 8);
-        addField("Username:", usernameField, cell);
-        addField("Password:", passwordField, cell);
-        addField("Repeat Password:", repeatPasswordField, cell);
-
-        cell.gridx = 0;
-        cell.gridwidth = 2;
-        add(signupButton, cell);
-        cell.gridy++;
-        add(errorLabel, cell);
+        addField("Username:", usernameField);
+        addField("Password:", passwordField);
+        addField("Repeat Password:", repeatPasswordField);
+        addSubmit(signupButton, errorLabel);
 
         signupButton.addActionListener(event -> submit());
-    }
-
-    private void addField(String title, JTextField field, GridBagConstraints cell) {
-        JLabel label = new JLabel(title);
-        label.setLabelFor(field);
-        cell.gridx = 0;
-        cell.weightx = 0;
-        add(label, cell);
-        cell.gridx = 1;
-        cell.weightx = 1;
-        add(field, cell);
-        cell.gridy++;
     }
 
     private void submit() {
@@ -75,6 +51,7 @@ public class SignupView extends JPanel
         String password = new String(passwordField.getPassword());
         String repeatPassword = new String(repeatPasswordField.getPassword());
         setFormEnabled(false);
+        errorLabel.setForeground(AppTheme.MUTED);
         errorLabel.setText("Signing up...");
 
         new SwingWorker<Void, Void>() {
@@ -90,8 +67,10 @@ public class SignupView extends JPanel
                     get();
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
+                    errorLabel.setForeground(AppTheme.LOSS);
                     errorLabel.setText("Sign-up was interrupted.");
                 } catch (ExecutionException e) {
+                    errorLabel.setForeground(AppTheme.LOSS);
                     errorLabel.setText("Unexpected sign-up error. Try logging in before retrying.");
                 } finally {
                     setFormEnabled(true);
@@ -113,8 +92,10 @@ public class SignupView extends JPanel
         SignupState state = (SignupState) event.getNewValue();
 
         if (state.getSignupError() != null) {
+            errorLabel.setForeground(AppTheme.LOSS);
             errorLabel.setText(state.getSignupError());
         } else {
+            errorLabel.setForeground(AppTheme.GAIN);
             errorLabel.setText("Signup successful!");
         }
     }

@@ -4,6 +4,7 @@ import entity.StockSearchResult;
 import interface_adapter.stock_analysis.StockSearchController;
 import interface_adapter.stock_analysis.StockSearchState;
 import interface_adapter.stock_analysis.StockSearchViewModel;
+import view.theme.AppTheme;
 
 import javax.swing.AbstractAction;
 import javax.swing.AbstractListModel;
@@ -91,10 +92,14 @@ public class StockSearchPanel extends JPanel {
         this.onError = Objects.requireNonNull(onError);
 
         setLayout(new BorderLayout(10, 0));
+        setOpaque(false);
+        AppTheme.field(searchField);
+        searchField.getAccessibleContext().setAccessibleName("Stock symbol or company name");
 
         add(searchField, BorderLayout.CENTER);
 
         if (showSearchButton) {
+            AppTheme.button(searchButton);
             add(searchButton, BorderLayout.EAST);
         }
         else {
@@ -187,7 +192,10 @@ public class StockSearchPanel extends JPanel {
 
         dropdown.setFocusable(false);
         dropdown.setRequestFocusEnabled(false);
+        dropdown.setBackground(AppTheme.SURFACE);
+        dropdown.setBorder(BorderFactory.createLineBorder(AppTheme.GRID));
 
+        AppTheme.list(matches);
         matches.setFocusable(false);
         matches.setSelectionMode(
                 ListSelectionModel.SINGLE_SELECTION);
@@ -231,6 +239,7 @@ public class StockSearchPanel extends JPanel {
         scrollPane.setVerticalScrollBarPolicy(
                 JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
 
+        AppTheme.scroll(scrollPane);
         scrollPane.setBorder(
                 BorderFactory.createEmptyBorder());
 
@@ -364,7 +373,7 @@ public class StockSearchPanel extends JPanel {
             return;
         }
 
-        matches.setModel(new AbstractListModel<StockSearchResult>() {
+        matches.setModel(new AbstractListModel<>() {
 
             @Override
             public int getSize() {
