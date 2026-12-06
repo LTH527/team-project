@@ -19,7 +19,7 @@ public final class PortfolioTestLauncher {
             try {
                 String username = "portfolio_test";
 
-                JFrame frame = new JFrame("Portfolio Test");
+                JFrame frame = AppTheme.frame("Portfolio Test");
                 PortfolioView portfolioView = PortfolioAppBuilder.createPortfolioView(username);
                 frame.setContentPane(portfolioView);
                 frame.addWindowListener(new WindowAdapter() {

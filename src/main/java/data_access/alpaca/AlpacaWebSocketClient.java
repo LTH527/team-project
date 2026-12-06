@@ -1,41 +1,44 @@
 package data_access.alpaca;
 
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
-import okhttp3.WebSocket;
-import okhttp3.WebSocketListener;
-import okio.ByteString;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 public final class AlpacaWebSocketClient {
 
-    private static final String WEBSOCKET_URL =
-            "wss://stream.data.alpaca.markets/v2/iex";
+    private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
+    private static final URI FEED_URI = URI.create("wss://stream.data.alpaca.markets/v2/iex");
 
     private final String apiKey;
     private final String apiSecret;
-    private final OkHttpClient httpClient;
+    private final Function<WebSocket.Listener, CompletableFuture<WebSocket>> openSocket;
     private final Map<String, CachedPrice> latestPrices =
             new ConcurrentHashMap<>();
     private final Set<String> subscribedTickers =
             ConcurrentHashMap.newKeySet();
 
-    private WebSocket webSocket;
-    private boolean authenticated;
+    private Connection current;
     private boolean closed;
     private volatile BiConsumer<String, BigDecimal> priceUpdateListener =
             (ticker, price) -> { };
@@ -43,14 +46,20 @@ public final class AlpacaWebSocketClient {
             Executors.newSingleThreadScheduledExecutor();
 
     public AlpacaWebSocketClient(String apiKey, String apiSecret) {
-        this(apiKey, apiSecret, new OkHttpClient());
+        this(apiKey, apiSecret, HTTP_CLIENT);
     }
 
     public AlpacaWebSocketClient(String apiKey, String apiSecret,
-                                 OkHttpClient httpClient) {
+                                 HttpClient httpClient) {
+        this(apiKey, apiSecret, listener -> httpClient.newWebSocketBuilder()
+                .connectTimeout(Duration.ofSeconds(10)).buildAsync(FEED_URI, listener));
+    }
+
+    AlpacaWebSocketClient(String apiKey, String apiSecret,
+                          Function<WebSocket.Listener, CompletableFuture<WebSocket>> openSocket) {
         this.apiKey = requireCredential(apiKey, "APCA_API_KEY_ID");
         this.apiSecret = requireCredential(apiSecret, "APCA_API_SECRET_KEY");
-        this.httpClient = Objects.requireNonNull(httpClient);
+        this.openSocket = Objects.requireNonNull(openSocket);
         connect();
     }
 
@@ -60,12 +69,8 @@ public final class AlpacaWebSocketClient {
             return;
         }
 
-        WebSocket socket = webSocket;
-        if (socket != null && authenticated) {
-            JSONObject message = new JSONObject();
-            message.put("action", "subscribe");
-            message.put("trades", new JSONArray().put(normalized));
-            socket.send(message.toString());
+        if (current != null && current.authenticated) {
+            current.sendSubscription("subscribe", new JSONArray().put(normalized));
         }
     }
 
@@ -75,12 +80,8 @@ public final class AlpacaWebSocketClient {
             return;
         }
 
-        WebSocket socket = webSocket;
-        if (socket != null && authenticated) {
-            JSONObject message = new JSONObject();
-            message.put("action", "unsubscribe");
-            message.put("trades", new JSONArray().put(normalized));
-            socket.send(message.toString());
+        if (current != null && current.authenticated) {
+            current.sendSubscription("unsubscribe", new JSONArray().put(normalized));
         }
         latestPrices.remove(normalized);
     }
@@ -111,124 +112,165 @@ public final class AlpacaWebSocketClient {
         }
         closed = true;
         priceUpdateListener = (ticker, price) -> { };
-        if (webSocket != null) {
-            if (authenticated) {
-                webSocket.close(1000, "Price feed closed");
-            } else {
-                webSocket.cancel();
-            }
-            webSocket = null;
-        }
         reconnectExecutor.shutdownNow();
-        httpClient.dispatcher().executorService().shutdown();
-        httpClient.connectionPool().evictAll();
+        if (current != null) {
+            Connection connection = current;
+            current = null;
+            connection.stop();
+        }
     }
 
     private synchronized void connect() {
         if (closed) {
             return;
         }
-        Request request = new Request.Builder()
-                .url(WEBSOCKET_URL)
-                .build();
-        webSocket = httpClient.newWebSocket(request, new WebSocketListener() {
-            @Override
-            public void onOpen(WebSocket socket, Response response) {
-                if (!isCurrent(socket)) {
-                    return;
-                }
-                JSONObject auth = new JSONObject();
-                auth.put("action", "auth");
-                auth.put("key", apiKey);
-                auth.put("secret", apiSecret);
-                socket.send(auth.toString());
-            }
-
-            @Override
-            public void onMessage(WebSocket socket, String text) {
-                if (!isCurrent(socket)) {
-                    return;
-                }
-                try {
-                    JSONArray messages = new JSONArray(text);
-                    for (int index = 0; index < messages.length(); index++) {
-                        JSONObject message = messages.getJSONObject(index);
-                        String type = message.optString("T");
-                        if ("success".equals(type)
-                                && "authenticated".equals(message.optString("msg"))) {
-                            onAuthenticated(socket);
-                        } else if ("subscription".equals(type)) {
-                            // The subscription acknowledgement confirms the requested feed.
-                        } else if ("t".equals(type)) {
-                            String ticker = message.optString("S")
-                                    .trim().toUpperCase(Locale.ROOT);
-                            if (AlpacaPriceParser.updateTradePrices(
-                                    message, latestPrices)
-                                    && !ticker.isEmpty()) {
-                                BigDecimal price = getLatestPrice(ticker);
-                                if (price != null && isCurrent(socket)) {
-                                    priceUpdateListener.accept(ticker, price);
-                                }
-                            }
-                        } else if ("error".equals(type)) {
-                            System.err.println(
-                                    "Alpaca WebSocket error: "
-                                            + message.optString("msg", "Unknown error"));
-                        }
-                    }
-                } catch (RuntimeException ignored) {
-                    // Keep the last valid cached prices on malformed feed messages.
-                }
-            }
-
-            @Override
-            public void onMessage(WebSocket socket, ByteString bytes) {
-                onMessage(socket, bytes.utf8());
-            }
-
-            @Override
-            public void onClosing(WebSocket socket, int code, String reason) {
-                socket.close(code, reason);
-            }
-
-            @Override
-            public void onClosed(WebSocket socket, int code, String reason) {
-                scheduleReconnect(socket);
-            }
-
-            @Override
-            public void onFailure(WebSocket socket, Throwable t, Response response) {
-                scheduleReconnect(socket);
+        Connection connection = new Connection();
+        current = connection;
+        connection.handshake = openSocket.apply(connection);
+        connection.handshake.whenComplete((socket, failure) -> {
+            if (failure != null) {
+                disconnected(connection);
             }
         });
     }
 
-    private synchronized boolean isCurrent(WebSocket socket) {
-        return !closed && socket == webSocket;
+    private synchronized void disconnected(Connection connection) {
+        if (current == connection) {
+            current = null;
+            reconnectExecutor.schedule(this::connect, 2, TimeUnit.SECONDS);
+        }
     }
 
-    private synchronized void scheduleReconnect(WebSocket socket) {
-        if (!isCurrent(socket)) {
-            return;
-        }
-        webSocket = null;
-        authenticated = false;
-        reconnectExecutor.schedule(this::connect, 2, TimeUnit.SECONDS);
+    private synchronized boolean isCurrent(Connection connection) {
+        return current == connection;
     }
 
-    private synchronized void onAuthenticated(WebSocket socket) {
-        if (!isCurrent(socket)) {
-            return;
-        }
-        authenticated = true;
-        if (subscribedTickers.isEmpty()) {
-            return;
+    private final class Connection implements WebSocket.Listener {
+        private final StringBuilder text = new StringBuilder();
+        private final ByteArrayOutputStream binary = new ByteArrayOutputStream();
+        private CompletableFuture<WebSocket> handshake;
+        private CompletableFuture<WebSocket> lastSend;
+        private WebSocket socket;
+        private boolean authenticated;
+
+        @Override
+        public void onOpen(WebSocket opened) {
+            synchronized (AlpacaWebSocketClient.this) {
+                if (current != this) {
+                    opened.abort();
+                    return;
+                }
+                socket = opened;
+                lastSend = CompletableFuture.completedFuture(opened);
+                send(new JSONObject().put("action", "auth").put("key", apiKey).put("secret", apiSecret));
+            }
+            opened.request(1);
         }
 
-        JSONObject message = new JSONObject();
-        message.put("action", "subscribe");
-        message.put("trades", new JSONArray(subscribedTickers));
-        socket.send(message.toString());
+        @Override
+        public CompletionStage<?> onText(WebSocket opened, CharSequence fragment, boolean last) {
+            text.append(fragment);
+            if (last) {
+                handleMessages(text.toString());
+                text.setLength(0);
+            }
+            opened.request(1);
+            return null;
+        }
+
+        @Override
+        public CompletionStage<?> onBinary(WebSocket opened, ByteBuffer fragment, boolean last) {
+            byte[] bytes = new byte[fragment.remaining()];
+            fragment.get(bytes);
+            binary.write(bytes, 0, bytes.length);
+            if (last) {
+                handleMessages(binary.toString(StandardCharsets.UTF_8));
+                binary.reset();
+            }
+            opened.request(1);
+            return null;
+        }
+
+        @Override
+        public CompletionStage<?> onClose(WebSocket opened, int statusCode, String reason) {
+            disconnected(this);
+            return null;
+        }
+
+        @Override
+        public void onError(WebSocket opened, Throwable error) {
+            disconnected(this);
+        }
+
+        private void handleMessages(String payload) {
+            if (!isCurrent(this)) {
+                return;
+            }
+            try {
+                JSONArray messages = new JSONArray(payload);
+                for (int index = 0; index < messages.length(); index++) {
+                    JSONObject message = messages.getJSONObject(index);
+                    String type = message.optString("T");
+                    if ("success".equals(type) && "authenticated".equals(message.optString("msg"))) {
+                        onAuthenticated();
+                    } else if ("t".equals(type)) {
+                        String ticker = message.optString("S").trim().toUpperCase(Locale.ROOT);
+                        if (AlpacaPriceParser.updateTradePrices(message, latestPrices)) {
+                            BigDecimal price = getLatestPrice(ticker);
+                            if (price != null && isCurrent(this)) {
+                                priceUpdateListener.accept(ticker, price);
+                            }
+                        }
+                    } else if ("error".equals(type)) {
+                        System.err.println("Alpaca WebSocket error: " + message.optString("msg", "Unknown error"));
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // Keep the last valid cached prices on malformed feed messages.
+            }
+        }
+
+        private void onAuthenticated() {
+            synchronized (AlpacaWebSocketClient.this) {
+                if (current == this) {
+                    authenticated = true;
+                    if (!subscribedTickers.isEmpty()) {
+                        sendSubscription("subscribe", new JSONArray(subscribedTickers));
+                    }
+                }
+            }
+        }
+
+        private void sendSubscription(String action, JSONArray tickers) {
+            send(new JSONObject().put("action", action).put("trades", tickers));
+        }
+
+        private void send(JSONObject message) {
+            // The JDK allows only one outstanding text send per socket.
+            lastSend = lastSend.thenCompose(opened -> isCurrent(this)
+                    ? opened.sendText(message.toString(), true)
+                    : CompletableFuture.completedFuture(opened));
+            lastSend.whenComplete((opened, failure) -> {
+                if (failure != null) {
+                    disconnected(this);
+                    socket.abort();
+                }
+            });
+        }
+
+        private void stop() {
+            if (socket == null) {
+                handshake.cancel(true);
+            } else if (authenticated) {
+                socket.sendClose(WebSocket.NORMAL_CLOSURE, "Price feed closed")
+                        .exceptionally(failure -> {
+                            socket.abort();
+                            return socket;
+                        });
+            } else {
+                socket.abort();
+            }
+        }
     }
 
     private static String requireCredential(String value, String name) {

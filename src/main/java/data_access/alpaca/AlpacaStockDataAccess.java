@@ -1,14 +1,17 @@
 package data_access.alpaca;
 
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
 import stockprototype.StockSymbol;
 import use_case.portfolio.StockPriceDataAccessInterface;
 import use_case.stock_data.LiveStockPriceDataAccessInterface;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,25 +23,27 @@ public final class AlpacaStockDataAccess
 
     private static final String SNAPSHOT_URL =
             "https://data.alpaca.markets/v2/stocks/snapshots";
+    private static final HttpClient SNAPSHOT_CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10)).build();
 
     private final String apiKey;
     private final String apiSecret;
     private final AlpacaWebSocketClient webSocketClient;
-    private final OkHttpClient httpClient;
+    private final HttpClient httpClient;
     private final ConcurrentHashMap<String, Set<BiConsumer<String, BigDecimal>>>
             tickerListeners = new ConcurrentHashMap<>();
     private final Set<BiConsumer<String, BigDecimal>> allPriceListeners =
             ConcurrentHashMap.newKeySet();
 
     public AlpacaStockDataAccess(String apiKey, String apiSecret) {
-        this(apiKey, apiSecret, new OkHttpClient(),
+        this(apiKey, apiSecret, SNAPSHOT_CLIENT,
                 new AlpacaWebSocketClient(apiKey, apiSecret));
     }
 
     public AlpacaStockDataAccess(
             String apiKey,
             String apiSecret,
-            OkHttpClient httpClient,
+            HttpClient httpClient,
             AlpacaWebSocketClient webSocketClient) {
         this.apiKey = requireCredential(apiKey, "APCA_API_KEY_ID");
         this.apiSecret = requireCredential(apiSecret, "APCA_API_SECRET_KEY");
@@ -57,32 +62,36 @@ public final class AlpacaStockDataAccess
             return cachedPrice;
         }
 
-        Request request = new Request.Builder()
-                .url(SNAPSHOT_URL + "?symbols=" + normalized + "&feed=iex")
+        URI uri = URI.create(SNAPSHOT_URL + "?symbols=" + normalized + "&feed=iex");
+        HttpRequest request = HttpRequest.newBuilder(uri)
+                .timeout(Duration.ofSeconds(20))
                 .header("Accept", "application/json")
                 .header("APCA-API-KEY-ID", apiKey)
                 .header("APCA-API-SECRET-KEY", apiSecret)
-                .get()
                 .build();
 
-        try (Response response = httpClient.newCall(request).execute()) {
-            if (response.code() == 401 || response.code() == 403) {
+        try {
+            HttpResponse<String> response = httpClient.send(request,
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            int status = response.statusCode();
+            if (status == 401 || status == 403) {
                 throw new IOException("Alpaca credentials were rejected.");
             }
-            if (!response.isSuccessful()) {
-                throw new IOException("Alpaca returned HTTP " + response.code() + ".");
+            if (status < 200 || status >= 300) {
+                throw new IOException("Alpaca returned HTTP " + status + ".");
             }
-            if (response.body() == null) {
+            if (response.body().isBlank()) {
                 throw new IOException("Alpaca returned an empty snapshot.");
             }
 
             AlpacaPriceParser.AlpacaSnapshot snapshot =
-                    AlpacaPriceParser.parseSnapshot(response.body().string(), normalized);
+                    AlpacaPriceParser.parseSnapshot(response.body(), normalized);
             webSocketClient.setLatestPrice(normalized,
                     snapshot.getPrice(), snapshot.getTimestamp());
             return webSocketClient.getLatestPrice(normalized);
-        } catch (IOException exception) {
-            throw exception;
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IOException("The Alpaca stock snapshot request was interrupted.", exception);
         } catch (RuntimeException exception) {
             throw new IOException("Could not retrieve the Alpaca stock snapshot.");
         }
@@ -93,8 +102,6 @@ public final class AlpacaStockDataAccess
         tickerListeners.clear();
         allPriceListeners.clear();
         webSocketClient.close();
-        httpClient.dispatcher().executorService().shutdown();
-        httpClient.connectionPool().evictAll();
     }
 
     @Override
@@ -114,16 +121,14 @@ public final class AlpacaStockDataAccess
             return listeners;
         });
 
-        return () -> {
-            tickerListeners.computeIfPresent(normalized, (key, listeners) -> {
-                listeners.remove(listener);
-                if (listeners.isEmpty()) {
-                    webSocketClient.unsubscribe(normalized);
-                    return null;
-                }
-                return listeners;
-            });
-        };
+        return () -> tickerListeners.computeIfPresent(normalized, (key, listeners) -> {
+            listeners.remove(listener);
+            if (listeners.isEmpty()) {
+                webSocketClient.unsubscribe(normalized);
+                return null;
+            }
+            return listeners;
+        });
     }
 
     @Override
