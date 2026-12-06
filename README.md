@@ -183,6 +183,71 @@ tables, and summary share the same comparison result.
 
 Design Diagrams 
 
+#### Portfolio Clean Architecture
+
+```mermaid
+flowchart LR
+    subgraph UI["Frameworks & Drivers"]
+        VIEW["PortfolioView\n(Swing UI)"]
+        DB[("SQLite\nportfolio.db")]
+        ALPACA["Alpaca Stock API\nprices + live updates"]
+    end
+
+    subgraph IA["Interface Adapters"]
+        CONTROLLER["PortfolioController"]
+        PRESENTER["PortfolioPresenter"]
+        VIEWMODEL["PortfolioViewModel"]
+    end
+
+    subgraph UC["Use Cases"]
+        INPUT["PortfolioInputBoundary"]
+        INTERACTOR["PortfolioInteractor"]
+        OUTPUT["PortfolioOutputBoundary"]
+        PDAI["PortfolioDataAccessInterface"]
+        SPAI["StockPriceDataAccessInterface"]
+        INDATA["PortfolioInputData"]
+        OUTDATA["TradeOutputData\nPortfolioViewOutputData\nTransactionHistoryOutputData"]
+    end
+
+    subgraph ENT["Entities"]
+        PORTFOLIO["Portfolio\n$10,000 initial balance"]
+        HOLDING["Holding"]
+        TRANSACTION["Transaction"]
+    end
+
+    subgraph DAO["Data Access"]
+        PDO["PortfolioDataAccessObject"]
+        ADAPTER["AlpacaStockDataAccess"]
+    end
+
+    VIEW -->|"buy / sell / view"| CONTROLLER
+    CONTROLLER -->|"creates"| INDATA
+    CONTROLLER -->|"execute()"| INPUT
+    INPUT -->|"implemented by"| INTERACTOR
+    INTERACTOR -->|"uses"| PDAI
+    INTERACTOR -->|"uses"| SPAI
+    INTERACTOR -->|"manages"| PORTFOLIO
+    PORTFOLIO -->|"contains"| HOLDING
+    PORTFOLIO -->|"records"| TRANSACTION
+    INTERACTOR -->|"prepare*View()"| OUTPUT
+    OUTPUT -->|"implemented by"| PRESENTER
+    PRESENTER -->|"updates"| VIEWMODEL
+    VIEWMODEL -->|"PropertyChangeEvent"| VIEW
+    PRESENTER -->|"receives"| OUTDATA
+
+    PDAI -->|"implemented by"| PDO
+    PDO -->|"load/save"| DB
+    SPAI -->|"implemented by"| ADAPTER
+    ADAPTER -->|"current-price lookup"| ALPACA
+```
+
+The data flow is: `PortfolioView` sends a buy, sell, view, or history request through
+`PortfolioController` and `PortfolioInputBoundary`; `PortfolioInteractor` executes the
+operation using `Portfolio`, `Holding`, and `Transaction` entities; and it returns
+results through `PortfolioOutputBoundary` and `PortfolioPresenter` to
+`PortfolioViewModel`, which notifies `PortfolioView`. SQLite persists portfolio state,
+while Alpaca provides current and live stock prices.
+
 Add UML Class Diagram 
 <img width="5160" height="3732" alt="mermaid-diagram (2)" src="https://github.com/user-attachments/assets/a8ed3c5f-de14-4cc5-83bb-3095ca5d8842" />
 
