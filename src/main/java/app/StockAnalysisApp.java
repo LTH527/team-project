@@ -150,7 +150,7 @@ public final class StockAnalysisApp {
                 StockAnalysisView view =
                         createStockAnalysisView();
 
-                JFrame frame = new JFrame("Stock Analysis");
+                JFrame frame = AppTheme.frame("Stock Analysis");
 
                 frame.setDefaultCloseOperation(
                         JFrame.EXIT_ON_CLOSE);

@@ -49,7 +49,7 @@ public class Main {
 
             // Create main window
             JFrame frame =
-                    new JFrame("Stock Analysis Platform");
+                    AppTheme.frame("Stock Analysis Platform");
 
             // Use CardLayout to switch between views
             JPanel mainPanel = AppTheme.panel(new CardLayout());
@@ -57,7 +57,7 @@ public class Main {
             Dimension accountSize = new Dimension(445, 250);
             mainPanel.add(AppTheme.fitToWindow(signupView, accountSize), "signup");
             mainPanel.add(AppTheme.fitToWindow(loginView, accountSize), "login");
-            mainPanel.add(AppTheme.fitToWindow(mainMenuView, new Dimension(390, 235)), "mainMenu");
+            mainPanel.add(mainMenuView, "mainMenu");
 
             CardLayout cardLayout =
                     (CardLayout) mainPanel.getLayout();

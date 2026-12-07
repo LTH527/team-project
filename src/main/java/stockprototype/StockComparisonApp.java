@@ -20,7 +20,7 @@ public final class StockComparisonApp {
         SwingUtilities.invokeLater(() -> {
             try {
                 ComparisonPanel comparison = createPanel(args);
-                JFrame frame = new JFrame("Stock comparison");
+                JFrame frame = AppTheme.frame("Stock comparison");
                 frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
                 frame.setContentPane(comparison);
                 frame.pack();

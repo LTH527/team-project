@@ -1,5 +1,6 @@
 package view.theme;
 
+import com.sun.jna.Platform;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -15,6 +16,7 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
@@ -47,6 +49,15 @@ public final class AppTheme {
     public static final Color LOSS = new Color(255, 115, 126);
 
     private AppTheme() { }
+
+    /** Create a stock application window that tracks native full-screen transitions. */
+    public static JFrame frame(String title) {
+        JFrame frame = new JFrame(title);
+        if (Platform.isMac()) {
+            MacFullScreen.install();
+        }
+        return frame;
+    }
 
     public static Color changeColor(int sign) {
         if (sign > 0) return GAIN;
